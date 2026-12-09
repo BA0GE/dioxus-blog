@@ -1,0 +1,7 @@
+target/
+data/
+uploads/
+.git/
+.env
+feed.xml
+dist/

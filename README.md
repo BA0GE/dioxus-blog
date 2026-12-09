@@ -121,6 +121,25 @@ cargo check --target wasm32-unknown-unknown --features web  # WASM 检查
 cargo test                                         # 测试（54 个）
 ```
 
+## Docker 部署
+
+Docker Hub：`iblog/dioxus-blog`（amd64，多阶段构建）。
+
+```bash
+docker run -d -p 8080:8080 \
+  -e ADMIN_PASSWORD=change-me \
+  -e SITE_URL=https://example.com \
+  -v blog-data:/app/data -v blog-uploads:/app/uploads \
+  iblog/dioxus-blog:latest
+```
+
+- 默认 SQLite（`/app/data/blog.db`）；PostgreSQL 用 `DATABASE_URL` 覆盖。
+- `data/` 与 `uploads/` 为卷，容器升级不丢数据。
+- 镜像内已含 `migrations/`（迁移目录随镜像分发）。
+- 构建：`docker build -t iblog/dioxus-blog .`（builder 阶段用 dx CLI
+  完整构建 wasm 客户端 + server；home 上 buildkit 认证偶发超时，
+  可用 `DOCKER_BUILDKIT=0` 经典构建器）。
+
 ## Linux 部署
 
 ```bash

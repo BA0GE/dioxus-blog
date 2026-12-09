@@ -351,6 +351,20 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 
 ## 9. 最近更新
 
+### 2026-12-09（十）
+
+Docker 镜像构建并推送 Docker Hub。
+
+- 多阶段 `Dockerfile`：builder（rust:1.99-slim + wasm32 + dx release
+  二进制 + `dx build --release`）→ runtime（debian-slim + server +
+  public/ + migrations/）；`IP=0.0.0.0`、data/uploads 卷。
+- 修复：运行时镜像缺迁移目录（manifest 回退指向构建期 /build）→
+  migrations/ 与 migrations_pg/ 随镜像分发。
+- 构建环境备注：home 上 buildkit 对 registry 认证偶发超时 →
+  `DOCKER_BUILDKIT=0` 经典构建器；基础镜像预 pull。
+- 冒烟：容器 home/css/rss/login 全 200（默认 admin/change-me 种子）。
+- 推送：`iblog/dioxus-blog:latest`（amd64，digest sha256:76731ccb…）。
+
 ### 2026-12-09（九）
 
 Linux 服务器部署实测（ssh home，Fedora 45 x86_64）。
