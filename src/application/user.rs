@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
 
-use crate::domain::user::{Role, User};
+use crate::domain::user::{Role, User, UserAdminPageDto, UserDto};
 use crate::error::AppError;
 use crate::infrastructure::db::Db;
 
@@ -138,4 +138,47 @@ pub async fn count(pool: &Db) -> Result<i64, AppError> {
         .fetch_one(pool)
         .await?;
     Ok(row.0)
+}
+
+/// 管理后台分页大小。
+const PAGE_SIZE: i64 = 10;
+
+/// 管理后台用户列表（按注册时间正序，分页）。
+pub async fn admin_list(pool: &Db, page: u32) -> Result<UserAdminPageDto, AppError> {
+    let total: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM users")
+        .fetch_one(pool)
+        .await?;
+
+    let page_size = PAGE_SIZE.max(1) as u32;
+    let total_pages = if total.0 == 0 {
+        0
+    } else {
+        ((total.0 + PAGE_SIZE - 1) / PAGE_SIZE) as u32
+    };
+    let page = page.clamp(1, total_pages.max(1));
+    let offset = ((page - 1) as i64) * PAGE_SIZE;
+
+    let rows = sqlx::query_as::<_, UserRow>(
+        "SELECT id, username, email, password_hash, display_name, bio, avatar_path, role, created_at
+         FROM users
+         ORDER BY id ASC
+         LIMIT ? OFFSET ?",
+    )
+    .bind(PAGE_SIZE)
+    .bind(offset)
+    .fetch_all(pool)
+    .await?;
+
+    let mut items = Vec::with_capacity(rows.len());
+    for row in rows {
+        items.push(UserDto::from(&row.into_user()?));
+    }
+
+    Ok(UserAdminPageDto {
+        items,
+        total: total.0,
+        page,
+        page_size,
+        total_pages,
+    })
 }

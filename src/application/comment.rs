@@ -3,7 +3,9 @@
 use chrono::{DateTime, Utc};
 use sqlx::FromRow;
 
-use crate::domain::comment::{validate_content, Comment, CommentDto};
+use crate::domain::comment::{
+    validate_content, AdminCommentDto, Comment, CommentAdminPageDto, CommentDto,
+};
 use crate::domain::user::User;
 use crate::error::AppError;
 use crate::infrastructure::db;
@@ -156,4 +158,68 @@ pub async fn count_all(pool: &db::Db) -> Result<i64, AppError> {
         .fetch_one(pool)
         .await?;
     Ok(row.0)
+}
+
+/// 管理后台分页大小。
+const PAGE_SIZE: i64 = 10;
+
+#[derive(Clone, Debug, FromRow)]
+struct AdminCommentRow {
+    id: i64,
+    article_id: i64,
+    article_title: String,
+    author_name: String,
+    author_username: String,
+    content: String,
+    created_at: DateTime<Utc>,
+}
+
+/// 管理后台评论列表（按时间倒序，分页）。
+pub async fn admin_list(pool: &db::Db, page: u32) -> Result<CommentAdminPageDto, AppError> {
+    let total: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM comments")
+        .fetch_one(pool)
+        .await?;
+
+    let page_size = PAGE_SIZE.max(1) as u32;
+    let total_pages = if total.0 == 0 {
+        0
+    } else {
+        ((total.0 + PAGE_SIZE - 1) / PAGE_SIZE) as u32
+    };
+    let page = page.clamp(1, total_pages.max(1));
+    let offset = ((page - 1) as i64) * PAGE_SIZE;
+
+    let rows = sqlx::query_as::<_, AdminCommentRow>(
+        "SELECT c.id, c.article_id, a.title AS article_title,
+                u.display_name AS author_name, u.username AS author_username,
+                c.content, c.created_at
+         FROM comments c
+         JOIN articles a ON c.article_id = a.id
+         JOIN users u ON c.user_id = u.id
+         ORDER BY c.created_at DESC, c.id DESC
+         LIMIT ? OFFSET ?",
+    )
+    .bind(PAGE_SIZE)
+    .bind(offset)
+    .fetch_all(pool)
+    .await?;
+
+    Ok(CommentAdminPageDto {
+        items: rows
+            .into_iter()
+            .map(|row| AdminCommentDto {
+                id: row.id,
+                article_id: row.article_id,
+                article_title: row.article_title,
+                author_name: row.author_name,
+                author_username: row.author_username,
+                content: row.content,
+                created_at: row.created_at,
+            })
+            .collect(),
+        total: total.0,
+        page,
+        page_size,
+        total_pages,
+    })
 }

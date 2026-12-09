@@ -1,214 +1,191 @@
 # Dioxus Blog
 
-一个使用 Rust 和 Dioxus 构建的现代化个人博客系统。
+使用 Rust + Dioxus Fullstack 构建的现代化个人博客系统。
 
 ## 项目介绍
 
-Dioxus Blog 是一个面向个人博主的博客程序，提供文章管理、Markdown 编辑与导入、用户认证以及社区互动功能。
+Dioxus Blog 是一个面向个人博主的博客程序：博主通过 Web 管理后台管理文章
+（在线 Markdown 编辑、文件导入、分类标签、评论与用户管理），普通用户可以
+注册账号、发表评论、点赞和维护个人主页。
 
-博主可以通过 Web 管理后台管理文章，普通用户可以注册账号、发表评论、点赞和维护个人主页。
-
-项目计划支持本地运行以及 Linux 服务器部署。
-
-**当前状态：项目初始化阶段，尚未开始业务功能开发。**
+全栈应用：同一 Rust crate 编译为 WASM 客户端与服务端二进制，
+页面由服务端渲染（SSR）并水合，支持桌面端与移动端。
 
 ## 核心功能
 
-以下为计划实现的功能，并不代表当前已经完成。
-
 ### 博客前台
 
-- 博客首页。
-- 文章列表和详情。
-- Markdown 渲染。
-- 代码高亮。
-- 分类和标签。
-- 文章搜索。
-- 用户个人主页。
-- 评论和点赞。
+- 首页文章列表（分页、发布时间倒序、仅已发布）。
+- 文章详情：Markdown 渲染（GFM）、代码块语法高亮、分类标签、封面。
+- 分类页 / 标签页 / 搜索（标题 + 正文）。
+- 评论系统（登录发表、本人或管理员删除）。
+- 点赞系统（切换、计数、防重复）。
+- 用户个人主页（头像、简介、注册时间、本人编辑）。
 
 ### 管理后台
 
-- 管理员登录。
-- 文章创建、编辑和删除。
-- 文章发布和草稿管理。
-- Markdown 文件导入。
-- 评论管理。
-- 用户管理。
-- 分类和标签管理。
+- 仪表盘统计（文章 / 分类 / 标签 / 用户 / 评论 / 点赞）。
+- 文章管理：新建、编辑、删除确认、草稿 / 发布、封面上传。
+- Markdown 文件导入（YAML Front Matter → 草稿，不覆盖已有文章）。
+- 评论管理、用户管理、分类管理、标签管理。
 
 ### 用户系统
 
-- 用户注册。
-- 用户登录。
-- 用户退出。
-- 用户资料管理。
-- 文章评论。
-- 文章点赞。
+- 注册 / 登录 / 退出（Argon2 密码哈希，数据库 Session + HttpOnly Cookie）。
+- 资料管理（昵称、简介、头像上传）。
+- 角色：admin（全部权限）、user（社区互动）。
 
 ## 技术栈
 
 | 技术 | 用途 |
 |---|---|
-| Rust | 核心开发语言 |
-| Dioxus | Web UI |
-| Dioxus Fullstack | 全栈应用 |
-| SQLite | 数据库 |
-| SQLx | 数据库访问 |
-| CSS | 页面样式 |
-| Argon2 | 密码哈希 |
-| Session + Cookie | 用户认证 |
-
-具体依赖和版本将在项目初始化时确定。
-
-## 项目结构
-
-计划采用模块化单体架构。
-
-```text
-dioxus-blog/
-├── Cargo.toml
-├── README.md
-├── AGENTS.md
-├── PRD.md
-├── PROJECT_STATUS.md
-├── migrations/
-├── assets/
-│   └── styles/
-├── src/
-│   ├── main.rs
-│   ├── app.rs
-│   ├── components/
-│   ├── pages/
-│   ├── domain/
-│   ├── application/
-│   ├── infrastructure/
-│   ├── config/
-│   └── error.rs
-└── tests/
-```
-
-以上为计划结构，实际目录以项目初始化后的代码为准。
+| Rust (stable) | 核心开发语言 |
+| Dioxus 0.7 Fullstack | Web UI + SSR + Server Functions |
+| SQLite (WAL) + SQLx 0.9 | 数据存储与访问 |
+| comrak + syntect + ammonia | Markdown 渲染、代码高亮、HTML 清洗 |
+| Argon2 (argon2 0.6) | 密码哈希 |
+| CSS | 页面样式（无框架） |
 
 ## 环境要求
 
-计划使用以下工具：
+- Rust stable（rustup 安装）。
+- Dioxus CLI **0.7.10**（与 dioxus 库版本对齐）：
+  `cargo install dioxus-cli --version 0.7.10`
+  （macOS 上构建 CLI 可能需要 `OPENSSL_DIR=/opt/homebrew/opt/openssl`）。
+- `wasm32-unknown-unknown` target：`rustup target add wasm32-unknown-unknown`。
 
-- Rust stable。
-- Cargo。
-- Dioxus CLI。
-- SQLite。
-- 支持 Rust 开发的操作系统。
+## 快速开始
 
-具体 Rust 版本、Dioxus CLI 版本和系统依赖将在项目初始化后补充。
+```bash
+# 1. 配置环境变量（首次管理员种子等）
+cp .env.example .env
 
-## 安装方法
+# 2. 启动开发服务器（SSR + 热重载）
+dx serve
+# 打开 http://localhost:8080
+```
 
-当前项目尚未初始化，安装步骤待补充。
-
-项目初始化后将提供：
-
-- Rust 环境安装说明。
-- Dioxus CLI 安装说明。
-- 项目依赖安装。
-- 数据库初始化。
-- 环境变量配置。
+首次启动时，如果用户表为空且配置了 `ADMIN_USERNAME` / `ADMIN_PASSWORD`，
+会自动创建管理员账号。数据库与迁移在首次连接时自动初始化。
 
 ## 配置说明
 
-计划通过环境变量或配置文件管理：
+全部通过环境变量管理（见 `.env.example`），不硬编码密钥：
 
-- 数据库路径。
-- 服务监听地址。
-- Session 密钥。
-- 上传目录。
-- 其他运行配置。
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `DATABASE_URL` | `sqlite://data/blog.db?mode=rwc` | SQLite 连接地址 |
+| `UPLOAD_DIR` | `public/uploads` | 上传目录（相对路径基于可执行文件解析） |
+| `ADMIN_USERNAME` | — | 初始管理员用户名（仅用户表为空时生效） |
+| `ADMIN_PASSWORD` | — | 初始管理员密码 |
+| `SESSION_COOKIE_NAME` | `blog_session` | Session Cookie 名称 |
+| `IP` / `PORT` | `127.0.0.1` / `8080` | 服务监听地址（dx serve / server 二进制） |
 
-不得将生产环境密钥提交到 Git。
+## 项目结构
 
-实际配置项以 `.env.example` 为准。
+```text
+dioxus-blog/
+├── migrations/          # 版本化数据库迁移（users/sessions/taxonomy/articles/comments/likes）
+├── assets/styles/       # 全站样式
+├── src/
+│   ├── main.rs          # 入口（web + server 共用）
+│   ├── app.rs           # 路由定义
+│   ├── components/      # 布局与共享组件
+│   ├── pages/           # 页面（前台 + admin/）
+│   ├── domain/          # 领域模型、校验规则、DTO（纯，双端编译）
+│   ├── application/     # 用例编排（仅原生/服务端）
+│   ├── api/             # Server Functions（#[server]）
+│   ├── infrastructure/  # db / auth / markdown / storage
+│   ├── config.rs        # 环境变量配置
+│   └── error.rs         # 统一错误类型
+└── tests/               # 集成测试
+```
 
-## 使用方法
-
-项目尚未实现可运行版本。
-
-完成核心开发后补充：
-
-- 本地启动方式。
-- 管理员初始化方式。
-- 用户注册和登录方式。
-- 文章发布方式。
-- Markdown 导入方式。
-- Linux 部署方式。
+分层依赖方向：`pages/components → api → application → domain`，
+`infrastructure` 提供数据库、认证、渲染与存储能力。
 
 ## 开发与构建
 
-项目初始化后预计使用 Cargo 进行开发和构建。
-
-常用 Rust 检查命令：
-
 ```bash
-cargo fmt --all -- --check
-cargo check
-cargo clippy --all-targets --all-features
-cargo test
+cargo fmt --all -- --check                          # 格式
+cargo clippy --all-targets                          # lint（默认特性）
+cargo clippy --features server --all-targets        # lint（服务端）
+cargo check --target wasm32-unknown-unknown --features web  # WASM 检查
+cargo test                                         # 测试（54 个）
 ```
 
-实际启动和构建命令以最终 Dioxus 项目配置为准。
+## Linux 部署
 
-## 数据管理
+```bash
+# 1. 构建 release 产物（客户端 + 服务端）
+dx build --release
+# 产物：target/dx/dioxus-blog/release/web/
+#   ├── server   # 服务端二进制
+#   └── public/  # 静态资源（wasm/css/assets + uploads/）
 
-计划使用 SQLite 保存：
+# 2. 运行（与二进制同目录放置 public/，或用 DIOXUS_PUBLIC_PATH 指定）
+PORT=8080 ./server
+```
 
-- 用户信息。
-- 文章。
-- 评论。
-- 点赞。
-- 分类。
-- 标签。
+systemd 示例：
 
-本地文件系统保存：
+```ini
+[Unit]
+Description=Dioxus Blog
+After=network.target
 
-- 用户头像。
-- 文章封面。
-- 上传图片。
+[Service]
+WorkingDirectory=/srv/dioxus-blog
+EnvironmentFile=/srv/dioxus-blog/.env
+ExecStart=/srv/dioxus-blog/server
+Restart=on-failure
 
-数据库和上传资源需要分别备份。
+[Install]
+WantedBy=multi-user.target
+```
+
+注意事项：
+
+- `DATABASE_URL` 为相对路径时基于工作目录解析；部署时建议用绝对路径。
+- 上传目录（`public/uploads`）必须与服务端二进制旁的 `public/` 一致。
+- release 模式下静态目录在启动时枚举一次，启动后新上传的文件
+  需要重启服务才可见。
+
+## 数据备份
+
+数据库与上传资源分别备份：
+
+```bash
+# 数据库（含 WAL，建议先 checkpoint 或直接复制三件套）
+sqlite3 data/blog.db ".backup backup/blog-$(date +%F).db"
+
+# 上传资源
+cp -r public/uploads backup/uploads-$(date +%F)
+```
 
 ## 安全说明
 
-项目计划采用：
-
-- Argon2 密码哈希。
-- 服务端权限校验。
-- Session + Cookie 身份认证。
-- Markdown HTML 安全处理。
-- 上传文件校验。
-- 数据库参数化查询。
-
-在安全功能完成并经过验证之前，不应将项目暴露到公网生产环境。
+- Argon2 密码哈希（无明文）。
+- 服务端 Session + HttpOnly / SameSite=Lax Cookie（基础 CSRF 防护）。
+- 所有管理操作服务端权限校验（不信任客户端角色）。
+- SQL 全部参数化；Markdown HTML 经 ammonia 清洗（防 XSS）。
+- 上传文件扩展名白名单 + 2 MB 上限 + UUID 文件名（防路径穿越）。
 
 ## 常见问题
 
-### 项目目前可以运行吗？
-
-目前处于项目初始化阶段，尚未实现可运行的业务版本。
-
-### 支持哪些平台？
-
-目标是支持本地运行和 Linux 服务器部署。具体平台兼容性需要在开发和测试阶段确认。
-
 ### 普通用户可以发布文章吗？
 
-不可以。当前产品定位是个人博客，只有管理员可以发布文章。
+不可以。个人博客定位，只有管理员可以发布文章；普通用户参与评论、点赞与资料管理。
 
 ### 支持导入 Markdown 吗？
 
-这是 MVP 的明确需求，计划支持 `.md` 文件导入。
+支持。后台「导入」页选择 `.md` 文件（可多选），识别 YAML Front Matter
+（title / summary / tags / category），未识别的元数据不会导致失败；
+导入结果默认为草稿，不覆盖已有文章。
 
 ### 支持 PostgreSQL 吗？
 
-当前 MVP 默认使用 SQLite。未来可以根据需求考虑 PostgreSQL。
+当前 MVP 使用 SQLite。数据库访问集中在 application 层，未来可替换。
 
 ## 开发文档
 
@@ -221,7 +198,3 @@ cargo test
 ## License
 
 待确定。
-
----
-
-**项目状态：初始化阶段。**

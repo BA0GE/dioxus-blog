@@ -318,3 +318,34 @@ fn save_upload_validation_and_path() {
     let big = vec![0u8; 2 * 1024 * 1024 + 1];
     assert!(dioxus_blog::infrastructure::storage::save_upload("big.png", &big).is_err());
 }
+
+// ---------- 管理后台列表（P5） ----------
+
+#[tokio::test]
+async fn admin_comment_and_user_lists() {
+    let (pool, author, other) = setup().await;
+    let a1 = publish(&pool, author.id, "文章一", "正文").await;
+    let a2 = publish(&pool, author.id, "文章二", "正文").await;
+    comment::add(&pool, a1, &other, "第一").await.unwrap();
+    comment::add(&pool, a1, &author, "第二").await.unwrap();
+    comment::add(&pool, a2, &other, "第三").await.unwrap();
+
+    let page = comment::admin_list(&pool, 1).await.unwrap();
+    assert_eq!(page.total, 3);
+    // 时间倒序。
+    assert!(page.items[0].created_at >= page.items[1].created_at);
+    assert!(page.items.iter().all(|c| !c.article_title.is_empty()));
+
+    // 删除文章 => 评论级联删除。
+    article::delete_article(&pool, a1).await.unwrap();
+    let page = comment::admin_list(&pool, 1).await.unwrap();
+    assert_eq!(page.total, 1);
+
+    let users = user::admin_list(&pool, 1).await.unwrap();
+    assert_eq!(users.total, 2);
+    assert!(users.items.iter().any(|u| u.role.is_admin()));
+
+    // 页码钳制。
+    let clamped = user::admin_list(&pool, 99).await.unwrap();
+    assert_eq!(clamped.page, 1);
+}

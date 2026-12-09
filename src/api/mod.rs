@@ -473,6 +473,34 @@ pub async fn admin_delete_tag(id: i64) -> Result<(), ServerFnError> {
         .map_err(sf_err)
 }
 
+/// 管理后台评论列表（分页）。
+#[server]
+pub async fn admin_list_comments(
+    page: Option<u32>,
+) -> Result<crate::domain::comment::CommentAdminPageDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    crate::application::auth::require_admin(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::application::comment::admin_list(pool, page.unwrap_or(1))
+        .await
+        .map_err(sf_err)
+}
+
+/// 管理后台用户列表（分页）。
+#[server]
+pub async fn admin_list_users(
+    page: Option<u32>,
+) -> Result<crate::domain::user::UserAdminPageDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    crate::application::auth::require_admin(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::application::user::admin_list(pool, page.unwrap_or(1))
+        .await
+        .map_err(sf_err)
+}
+
 // ---------- Markdown 预览 ----------
 
 /// 渲染 Markdown 预览（管理后台编辑器使用）。

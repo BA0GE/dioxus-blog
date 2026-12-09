@@ -1164,3 +1164,20 @@ select {
     border-radius: 10px;
     margin: 1rem 0;
 }
+
+/* ---------- P5: 卡片封面 / 评论管理 ---------- */
+
+.article-card-cover {
+    width: 100%;
+    max-height: 160px;
+    object-fit: cover;
+    border-radius: 8px;
+    margin-bottom: 0.6rem;
+}
+
+.comment-cell {
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}

@@ -95,7 +95,7 @@ impl From<&User> for UserPublic {
 }
 
 /// 当前登录用户信息（含邮箱，用于本人和管理员）。
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct UserDto {
     pub id: i64,
     pub username: String,
@@ -120,6 +120,16 @@ impl From<&User> for UserDto {
             created_at: user.created_at,
         }
     }
+}
+
+/// 管理后台用户分页数据。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct UserAdminPageDto {
+    pub items: Vec<UserDto>,
+    pub total: i64,
+    pub page: u32,
+    pub page_size: u32,
+    pub total_pages: u32,
 }
 
 // ---------- 校验 ----------

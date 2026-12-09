@@ -8,8 +8,8 @@ use dioxus::prelude::*;
 use crate::components::admin_layout::AdminLayout;
 use crate::components::layout::AppShell;
 use crate::pages::admin::{
-    AdminArticleEdit, AdminArticleNew, AdminArticles, AdminCategories, AdminDashboard, AdminImport,
-    AdminTags,
+    AdminArticleEdit, AdminArticleNew, AdminArticles, AdminCategories, AdminComments,
+    AdminDashboard, AdminImport, AdminTags, AdminUsers,
 };
 use crate::pages::article::Article;
 use crate::pages::category::Category;
@@ -73,6 +73,12 @@ pub enum Route {
 
     #[route("/admin/import")]
     AdminImport {},
+
+    #[route("/admin/comments?:page")]
+    AdminComments { page: Option<u32> },
+
+    #[route("/admin/users?:page")]
+    AdminUsers { page: Option<u32> },
 }
 
 /// 应用根组件。

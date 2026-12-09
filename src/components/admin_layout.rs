@@ -21,6 +21,8 @@ pub fn AdminLayout() -> Element {
                 nav { class: "admin-sidebar", "aria-label": "后台导航",
                     Link { to: Route::AdminDashboard {}, class: "admin-nav-link", "仪表盘" }
                     Link { to: Route::AdminArticles { page: None, status: None }, class: "admin-nav-link", "文章" }
+                    Link { to: Route::AdminComments { page: None }, class: "admin-nav-link", "评论" }
+                    Link { to: Route::AdminUsers { page: None }, class: "admin-nav-link", "用户" }
                     Link { to: Route::AdminCategories {}, class: "admin-nav-link", "分类" }
                     Link { to: Route::AdminTags {}, class: "admin-nav-link", "标签" }
                     Link { to: Route::AdminImport {}, class: "admin-nav-link", "导入" }

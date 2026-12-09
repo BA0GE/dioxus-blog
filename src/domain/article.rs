@@ -68,6 +68,7 @@ pub struct ArticleSummaryDto {
     pub id: i64,
     pub title: String,
     pub summary: String,
+    pub cover_path: Option<String>,
     pub category: Option<TermDto>,
     pub tags: Vec<TermDto>,
     pub status: ArticleStatus,

@@ -117,6 +117,14 @@ pub fn ArticleCard(item: ArticleSummaryDto) -> Element {
 
     rsx! {
         article { class: "article-card",
+            if let Some(cover) = &item.cover_path {
+                img {
+                    class: "article-card-cover",
+                    src: "{cover}",
+                    alt: "{item.title}",
+                    loading: "lazy",
+                }
+            }
             h2 { class: "article-card-title",
                 Link { to: Route::Article { id: item.id }, "{item.title}" }
             }

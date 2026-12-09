@@ -42,3 +42,25 @@ pub fn validate_content(raw: &str) -> Result<String, AppError> {
     }
     Ok(value.to_string())
 }
+
+/// 管理后台评论 DTO（含所属文章标题）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AdminCommentDto {
+    pub id: i64,
+    pub article_id: i64,
+    pub article_title: String,
+    pub author_name: String,
+    pub author_username: String,
+    pub content: String,
+    pub created_at: DateTime<Utc>,
+}
+
+/// 管理后台评论分页数据。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CommentAdminPageDto {
+    pub items: Vec<AdminCommentDto>,
+    pub total: i64,
+    pub page: u32,
+    pub page_size: u32,
+    pub total_pages: u32,
+}

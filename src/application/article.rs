@@ -55,6 +55,7 @@ struct ArticleListItemRow {
     id: i64,
     title: String,
     summary: String,
+    cover_path: Option<String>,
     status: String,
     published_at: Option<DateTime<Utc>>,
     updated_at: DateTime<Utc>,
@@ -125,6 +126,7 @@ fn build_summary_dto(
         id: row.id,
         title: row.title,
         summary: row.summary,
+        cover_path: row.cover_path,
         category,
         tags,
         status,
@@ -152,7 +154,7 @@ pub async fn list_published(
     let offset = ((page - 1) as i64) * PAGE_SIZE;
 
     let mut qb = QueryBuilder::new(
-        "SELECT a.id, a.title, a.summary, a.status, a.published_at, a.updated_at,
+        "SELECT a.id, a.title, a.summary, a.cover_path, a.status, a.published_at, a.updated_at,
                 a.category_id, c.name AS category_name, c.slug AS category_slug
          FROM articles a
          LEFT JOIN categories c ON a.category_id = c.id
@@ -295,7 +297,7 @@ pub async fn admin_list(
     let offset = ((page - 1) as i64) * PAGE_SIZE;
 
     let mut qb = QueryBuilder::new(
-        "SELECT a.id, a.title, a.summary, a.status, a.published_at, a.updated_at,
+        "SELECT a.id, a.title, a.summary, a.cover_path, a.status, a.published_at, a.updated_at,
                 a.category_id, c.name AS category_name, c.slug AS category_slug
          FROM articles a
          LEFT JOIN categories c ON a.category_id = c.id",
@@ -399,6 +401,8 @@ pub async fn save_article(pool: &db::Db, input: &SaveArticleInput) -> Result<Art
     let tags = taxonomy::resolve_tags(pool, &input.tag_names).await?;
 
     let now = Utc::now();
+    // 文章写入与标签关联在同一事务中，失败时不留下不完整记录。
+    let mut tx = pool.begin().await?;
     let article_id = match input.id {
         None => {
             let published_at = if input.status.is_published() {
@@ -423,7 +427,7 @@ pub async fn save_article(pool: &db::Db, input: &SaveArticleInput) -> Result<Art
             .bind(now)
             .bind(now)
             .bind(published_at)
-            .fetch_one(pool)
+            .fetch_one(&mut *tx)
             .await?;
             row.0
         }
@@ -448,11 +452,11 @@ pub async fn save_article(pool: &db::Db, input: &SaveArticleInput) -> Result<Art
                 None
             })
             .bind(id)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?;
             let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM articles WHERE id = ?")
                 .bind(id)
-                .fetch_one(pool)
+                .fetch_one(&mut *tx)
                 .await?;
             if count.0 == 0 {
                 return Err(AppError::NotFound("文章".to_string()));
@@ -464,15 +468,16 @@ pub async fn save_article(pool: &db::Db, input: &SaveArticleInput) -> Result<Art
     // 重建标签关联。
     sqlx::query("DELETE FROM article_tags WHERE article_id = ?")
         .bind(article_id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await?;
     for tag in &tags {
         sqlx::query("INSERT INTO article_tags (article_id, tag_id) VALUES (?, ?)")
             .bind(article_id)
             .bind(tag.id)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?;
     }
+    tx.commit().await?;
 
     fetch_article(pool, article_id)
         .await?
@@ -564,7 +569,7 @@ pub async fn search(pool: &db::Db, query: &str, page: u32) -> Result<ArticlePage
     let offset = ((page - 1) as i64) * PAGE_SIZE;
 
     let mut qb = QueryBuilder::new(
-        "SELECT a.id, a.title, a.summary, a.status, a.published_at, a.updated_at,
+        "SELECT a.id, a.title, a.summary, a.cover_path, a.status, a.published_at, a.updated_at,
                 a.category_id, c.name AS category_name, c.slug AS category_slug
          FROM articles a
          LEFT JOIN categories c ON a.category_id = c.id
