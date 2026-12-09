@@ -156,6 +156,11 @@ WantedBy=multi-user.target
 - `DATABASE_URL` 为相对路径时基于工作目录解析；部署时建议用绝对路径。
 - 上传目录（`UPLOAD_DIR`，默认 `uploads/`）位于可执行文件旁，由服务端
   自定义路由 `/uploads/{key}` 提供，启动后新上传立即可见。
+- 必须使用 `dx build` 产物运行（而非纯 `cargo build`）：`asset!` 引用
+  的哈希资源（favicon/CSS 等）由 dx 在构建期注入，cargo 直编会得到
+  占位符链接。
+- 迁移目录按「当前工作目录 → 编译期清单目录」顺序解析，二进制可放在
+  项目目录之外运行。
 
 ## 数据备份
 
