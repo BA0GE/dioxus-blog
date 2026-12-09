@@ -60,6 +60,7 @@ pub fn AppShell() -> Element {
                     Link { to: Route::Home { page: None }, class: "brand", "Dioxus Blog" }
                     div { class: "header-actions",
                         Link { to: Route::Home { page: None }, class: "nav-link", "首页" }
+                        Link { to: Route::Search { q: None, page: None }, class: "nav-link", "搜索" }
                         {nav_right}
                     }
                 }

@@ -8,3 +8,6 @@ pub mod db;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod markdown;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod storage;

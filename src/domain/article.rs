@@ -90,6 +90,12 @@ pub struct ArticleDetailDto {
     pub status: ArticleStatus,
     pub published_at: Option<DateTime<Utc>>,
     pub updated_at: DateTime<Utc>,
+    /// 点赞数（公开详情填充）。
+    pub like_count: i64,
+    /// 当前用户是否已点赞（公开详情填充）。
+    pub liked_by_me: bool,
+    /// 评论数（公开详情填充）。
+    pub comment_count: i64,
 }
 
 /// 管理后台编辑表单数据（原始 Markdown）。
@@ -99,6 +105,7 @@ pub struct ArticleEditDto {
     pub title: String,
     pub summary: String,
     pub content_md: String,
+    pub cover_path: Option<String>,
     pub category_id: Option<i64>,
     pub tag_names: Vec<String>,
     pub status: ArticleStatus,
@@ -111,10 +118,40 @@ pub struct SaveArticleInput {
     pub title: String,
     pub summary: String,
     pub content_md: String,
+    pub cover_path: Option<String>,
     pub category_id: Option<i64>,
     pub tag_names: Vec<String>,
     pub status: ArticleStatus,
     pub author_id: i64,
+}
+
+/// 点赞状态 DTO。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LikeStateDto {
+    pub liked: bool,
+    pub count: i64,
+}
+
+/// 管理后台保存文章表单（Server Function 参数）。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SaveArticleForm {
+    pub id: Option<i64>,
+    pub title: String,
+    pub summary: String,
+    pub content_md: String,
+    pub cover_path: Option<String>,
+    pub category_id: Option<i64>,
+    pub tag_names: Vec<String>,
+    pub published: bool,
+}
+
+/// Markdown 导入结果摘要。
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct ImportResultDto {
+    pub article_id: i64,
+    pub title: String,
+    pub tag_count: usize,
+    pub category: Option<String>,
 }
 
 /// 文章列表（含分页信息）。
@@ -150,6 +187,8 @@ pub struct AdminStatsDto {
     pub categories: i64,
     pub tags: i64,
     pub users: i64,
+    pub comments: i64,
+    pub likes: i64,
 }
 
 /// 校验标题：1-100 个字符。

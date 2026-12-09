@@ -2,5 +2,8 @@
 
 pub mod article;
 pub mod auth;
+pub mod comment;
+pub mod import;
+pub mod like;
 pub mod taxonomy;
 pub mod user;

@@ -5,8 +5,10 @@
 use dioxus::prelude::*;
 
 use crate::domain::article::{
-    AdminStatsDto, ArticleDetailDto, ArticlePageDto, EditorDataDto, ListingDataDto,
+    AdminStatsDto, ArticleDetailDto, ArticlePageDto, EditorDataDto, ImportResultDto, LikeStateDto,
+    ListingDataDto, SaveArticleForm,
 };
+use crate::domain::comment::CommentDto;
 use crate::domain::taxonomy::TermDto;
 use crate::domain::user::{UserDto, UserPublic};
 use crate::error::AppError;
@@ -158,6 +160,122 @@ pub async fn get_article_detail(id: i64) -> Result<Option<ArticleDetailDto>, Ser
         .map_err(sf_err)
 }
 
+// ---------- 评论 ----------
+
+/// 文章评论列表。
+#[server]
+pub async fn get_comments(article_id: i64) -> Result<Vec<CommentDto>, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let viewer = match crate::application::auth::current_session_token() {
+        Some(token) => crate::application::auth::user_from_token(pool, &token)
+            .await
+            .map_err(sf_err)?,
+        None => None,
+    };
+    crate::application::comment::list_for_article(pool, article_id, viewer.as_ref())
+        .await
+        .map_err(sf_err)
+}
+
+/// 发表评论（需要登录）。
+#[server]
+pub async fn add_comment(article_id: i64, content: String) -> Result<CommentDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::application::comment::add(pool, article_id, &user, &content)
+        .await
+        .map_err(sf_err)
+}
+
+/// 删除评论（本人或管理员）。
+#[server]
+pub async fn delete_comment(id: i64) -> Result<(), ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::application::comment::delete(pool, id, &user)
+        .await
+        .map_err(sf_err)
+}
+
+// ---------- 点赞 ----------
+
+/// 切换文章点赞状态（需要登录）。
+#[server]
+pub async fn toggle_like(article_id: i64) -> Result<LikeStateDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::application::like::toggle(pool, article_id, &user)
+        .await
+        .map_err(sf_err)
+}
+
+// ---------- 搜索 ----------
+
+/// 搜索已发布文章（标题 + 正文）。
+#[server]
+pub async fn search_articles(
+    q: String,
+    page: Option<u32>,
+) -> Result<ArticlePageDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    crate::application::article::search(pool, &q, page.unwrap_or(1))
+        .await
+        .map_err(sf_err)
+}
+
+// ---------- 头像与导入（上传） ----------
+
+/// 更新当前用户头像，返回更新后的用户信息。
+#[server]
+pub async fn update_avatar(filename: String, bytes: Vec<u8>) -> Result<UserDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    let path = crate::infrastructure::storage::save_upload(&filename, &bytes).map_err(sf_err)?;
+    let updated = crate::application::user::update_profile(
+        pool,
+        user.id,
+        &user.display_name,
+        &user.bio,
+        Some(&path),
+    )
+    .await
+    .map_err(sf_err)?;
+    Ok(UserDto::from(&updated))
+}
+
+/// 管理后台：上传文章封面图片，返回 URL 路径。
+#[server]
+pub async fn admin_upload_image(filename: String, bytes: Vec<u8>) -> Result<String, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    crate::application::auth::require_admin(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::infrastructure::storage::save_upload(&filename, &bytes).map_err(sf_err)
+}
+
+/// 管理后台：导入 Markdown 文件为草稿文章。
+#[server]
+pub async fn admin_import_markdown(
+    filename: String,
+    content: String,
+) -> Result<ImportResultDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let admin = crate::application::auth::require_admin(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::application::import::import_article(pool, admin.id, &filename, &content)
+        .await
+        .map_err(sf_err)
+}
+
 // ---------- 文章（管理后台） ----------
 
 /// 管理后台文章列表。
@@ -206,17 +324,8 @@ pub async fn admin_editor_data(article_id: Option<i64>) -> Result<EditorDataDto,
 }
 
 /// 管理后台保存文章（创建或更新），返回文章 ID。
-#[allow(clippy::too_many_arguments)]
 #[server]
-pub async fn admin_save_article(
-    id: Option<i64>,
-    title: String,
-    summary: String,
-    content_md: String,
-    category_id: Option<i64>,
-    tag_names: Vec<String>,
-    published: bool,
-) -> Result<i64, ServerFnError> {
+pub async fn admin_save_article(input: SaveArticleForm) -> Result<i64, ServerFnError> {
     let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
     let admin = crate::application::auth::require_admin(pool)
         .await
@@ -225,13 +334,14 @@ pub async fn admin_save_article(
     let article = crate::application::article::save_article(
         pool,
         &SaveArticleInput {
-            id,
-            title,
-            summary,
-            content_md,
-            category_id,
-            tag_names,
-            status: if published {
+            id: input.id,
+            title: input.title,
+            summary: input.summary,
+            content_md: input.content_md,
+            cover_path: input.cover_path,
+            category_id: input.category_id,
+            tag_names: input.tag_names,
+            status: if input.published {
                 ArticleStatus::Published
             } else {
                 ArticleStatus::Draft
@@ -296,12 +406,20 @@ pub async fn admin_stats() -> Result<AdminStatsDto, ServerFnError> {
     let users = crate::application::user::count(pool)
         .await
         .map_err(sf_err)?;
+    let comments = crate::application::comment::count_all(pool)
+        .await
+        .map_err(sf_err)?;
+    let likes = crate::application::like::count_all(pool)
+        .await
+        .map_err(sf_err)?;
     Ok(AdminStatsDto {
         articles_total,
         articles_published,
         categories,
         tags,
         users,
+        comments,
+        likes,
     })
 }
 

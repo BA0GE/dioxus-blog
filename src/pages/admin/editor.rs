@@ -4,10 +4,11 @@ use dioxus::prelude::*;
 use dioxus_logger::tracing;
 
 use crate::api::{
-    admin_editor_data, admin_save_article, friendly_message, render_preview, suspend_value,
+    admin_editor_data, admin_save_article, admin_upload_image, friendly_message, render_preview,
+    suspend_value,
 };
 use crate::app::Route;
-use crate::domain::article::{ArticleEditDto, EditorDataDto};
+use crate::domain::article::{ArticleEditDto, EditorDataDto, SaveArticleForm};
 use crate::domain::taxonomy::TermDto;
 
 /// 新建文章页。
@@ -68,6 +69,10 @@ fn EditorForm(data: EditorDataDto) -> Element {
         .as_ref()
         .map(|a| a.tag_names.join(", "))
         .unwrap_or_default();
+    let initial_cover = article
+        .as_ref()
+        .and_then(|a| a.cover_path.clone())
+        .unwrap_or_default();
     let is_edit = article.is_some();
     let article_id = article.as_ref().and_then(|a| a.id);
     let was_published = article
@@ -80,6 +85,7 @@ fn EditorForm(data: EditorDataDto) -> Element {
     let mut content_md = use_signal(move || initial_content);
     let mut category_value = use_signal(move || initial_category);
     let mut tag_names = use_signal(move || initial_tags);
+    let mut cover_value = use_signal(move || initial_cover);
     let mut publish = use_signal(move || was_published);
     let mut busy = use_signal(|| false);
     let mut error: Signal<Option<String>> = use_signal(|| None);
@@ -113,6 +119,7 @@ fn EditorForm(data: EditorDataDto) -> Element {
                     let content_md = content_md();
                     let category_value = category_value();
                     let tag_names = tag_names();
+                    let cover_value = cover_value();
                     let publish = publish();
                     let navigator = navigator;
                     async move {
@@ -125,16 +132,22 @@ fn EditorForm(data: EditorDataDto) -> Element {
                             .filter(|t| !t.is_empty())
                             .map(str::to_string)
                             .collect();
-                        match admin_save_article(
-                            article_id,
+                        let cover_path = if cover_value.is_empty() {
+                            None
+                        } else {
+                            Some(cover_value)
+                        };
+                        let form = SaveArticleForm {
+                            id: article_id,
                             title,
                             summary,
                             content_md,
+                            cover_path,
                             category_id,
-                            tags,
-                            publish,
-                        )
-                        .await
+                            tag_names: tags,
+                            published: publish,
+                        };
+                        match admin_save_article(form).await
                         {
                             Ok(_) => {
                                 navigator.push(Route::AdminArticles {
@@ -198,6 +211,50 @@ fn EditorForm(data: EditorDataDto) -> Element {
                             placeholder: "多个标签用逗号分隔"
                         }
                         span { class: "form-hint", "不存在的标签会自动创建" }
+                    }
+                }
+                div { class: "form-field",
+                    label { for: "editor-cover", "封面图片" }
+                    input {
+                        id: "editor-cover",
+                        name: "cover",
+                        r#type: "file",
+                        accept: "image/png,image/jpeg,image/gif,image/webp,image/avif",
+                        onchange: move |evt| {
+                            async move {
+                                let file = match evt.data().get_first("cover") {
+                                    Some(FormValue::File(Some(file))) => file,
+                                    _ => {
+                                        cover_value.set(String::new());
+                                        return;
+                                    }
+                                };
+                                let name = file.name();
+                                match file.read_bytes().await {
+                                    Ok(bytes) => {
+                                        match admin_upload_image(name, bytes.to_vec()).await {
+                                            Ok(url) => cover_value.set(url),
+                                            Err(err) => {
+                                                error.set(Some(friendly_message(&err)));
+                                            }
+                                        }
+                                    }
+                                    Err(_) => error.set(Some("图片读取失败".to_string())),
+                                }
+                            }
+                        },
+                    }
+                    span { class: "form-hint", "支持 png / jpg / gif / webp / avif，最大 2 MB" }
+                    if !cover_value().is_empty() {
+                        div { class: "cover-preview",
+                            img { src: "{cover_value()}", alt: "封面预览" }
+                            button {
+                                class: "btn btn-sm",
+                                r#type: "button",
+                                onclick: move |_| cover_value.set(String::new()),
+                                "移除封面"
+                            }
+                        }
                     }
                 }
                 div { class: "form-field",

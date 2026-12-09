@@ -23,6 +23,7 @@ pub fn AdminLayout() -> Element {
                     Link { to: Route::AdminArticles { page: None, status: None }, class: "admin-nav-link", "文章" }
                     Link { to: Route::AdminCategories {}, class: "admin-nav-link", "分类" }
                     Link { to: Route::AdminTags {}, class: "admin-nav-link", "标签" }
+                    Link { to: Route::AdminImport {}, class: "admin-nav-link", "导入" }
                 }
                 main { class: "admin-main",
                     div { class: "container",

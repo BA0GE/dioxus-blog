@@ -32,6 +32,7 @@ fn input(author_id: i64, id: Option<i64>, title: &str, status: ArticleStatus) ->
         title: title.to_string(),
         summary: String::new(),
         content_md: "# 标题\n\n正文内容。\n\n```rust\nfn main() {}\n```".to_string(),
+        cover_path: None,
         category_id: None,
         tag_names: vec![],
         status,

@@ -263,6 +263,9 @@ pub async fn get_detail(pool: &db::Db, id: i64) -> Result<Option<ArticleDetailDt
         status,
         published_at: row.published_at,
         updated_at: row.updated_at,
+        like_count: 0,
+        liked_by_me: false,
+        comment_count: 0,
     }))
 }
 
@@ -358,6 +361,7 @@ pub async fn get_for_edit(pool: &db::Db, id: i64) -> Result<Option<ArticleEditDt
         title: article.title,
         summary: article.summary,
         content_md: article.content_md,
+        cover_path: article.cover_path,
         category_id: article.category_id,
         tag_names: tag_rows.into_iter().map(|row| row.name).collect(),
         status: article.status,
@@ -406,12 +410,13 @@ pub async fn save_article(pool: &db::Db, input: &SaveArticleInput) -> Result<Art
                 "INSERT INTO articles
                      (title, summary, content_md, cover_path, status, category_id,
                       author_id, created_at, updated_at, published_at)
-                 VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                  RETURNING id",
             )
             .bind(&title)
             .bind(&summary)
             .bind(&content_md)
+            .bind(&input.cover_path)
             .bind(input.status.as_str())
             .bind(input.category_id)
             .bind(input.author_id)
@@ -425,14 +430,15 @@ pub async fn save_article(pool: &db::Db, input: &SaveArticleInput) -> Result<Art
         Some(id) => {
             sqlx::query(
                 "UPDATE articles
-                 SET title = ?, summary = ?, content_md = ?, status = ?, category_id = ?,
-                     updated_at = ?,
+                 SET title = ?, summary = ?, content_md = ?, cover_path = ?,
+                     status = ?, category_id = ?, updated_at = ?,
                      published_at = COALESCE(published_at, ?)
                  WHERE id = ?",
             )
             .bind(&title)
             .bind(&summary)
             .bind(&content_md)
+            .bind(&input.cover_path)
             .bind(input.status.as_str())
             .bind(input.category_id)
             .bind(now)
@@ -497,14 +503,23 @@ pub async fn delete_article(pool: &db::Db, id: i64) -> Result<(), AppError> {
     Ok(())
 }
 
-/// 文章详情（公开访问：草稿仅管理员可见）。
+/// 文章详情（公开访问：草稿仅管理员可见；已发布文章填加点赞/评论状态）。
 pub async fn get_public_detail(
     pool: &db::Db,
     id: i64,
 ) -> Result<Option<ArticleDetailDto>, AppError> {
     let detail = get_detail(pool, id).await?;
     match detail {
-        Some(d) if d.status.is_published() => Ok(Some(d)),
+        Some(mut d) if d.status.is_published() => {
+            let viewer = crate::application::auth::current_user(pool).await?;
+            d.like_count = crate::application::like::count(pool, d.id).await?;
+            d.liked_by_me = match &viewer {
+                Some(user) => crate::application::like::liked_by(pool, d.id, user.id).await?,
+                None => false,
+            };
+            d.comment_count = crate::application::comment::count(pool, d.id).await?;
+            Ok(Some(d))
+        }
         Some(d) => {
             let viewer = crate::application::auth::current_user(pool).await?;
             let is_admin = viewer.map(|u| u.role.is_admin()).unwrap_or(false);
@@ -524,4 +539,62 @@ pub async fn count_articles(pool: &db::Db) -> Result<(i64, i64), AppError> {
             .fetch_one(pool)
             .await?;
     Ok((total.0, published.0))
+}
+
+/// 搜索已发布文章（标题 + 正文，不分大小写）。
+pub async fn search(pool: &db::Db, query: &str, page: u32) -> Result<ArticlePageDto, AppError> {
+    let keyword = format!("%{}%", query.trim());
+
+    let total: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM articles
+         WHERE status = 'published' AND (title LIKE ? ESCAPE '\\' OR content_md LIKE ? ESCAPE '\\')",
+    )
+    .bind(&keyword)
+    .bind(&keyword)
+    .fetch_one(pool)
+    .await?;
+
+    let page_size = PAGE_SIZE.max(1) as u32;
+    let total_pages = if total.0 == 0 {
+        0
+    } else {
+        ((total.0 + PAGE_SIZE - 1) / PAGE_SIZE) as u32
+    };
+    let page = page.clamp(1, total_pages.max(1));
+    let offset = ((page - 1) as i64) * PAGE_SIZE;
+
+    let mut qb = QueryBuilder::new(
+        "SELECT a.id, a.title, a.summary, a.status, a.published_at, a.updated_at,
+                a.category_id, c.name AS category_name, c.slug AS category_slug
+         FROM articles a
+         LEFT JOIN categories c ON a.category_id = c.id
+         WHERE a.status = 'published' AND (a.title LIKE ",
+    );
+    qb.push_bind(keyword.clone());
+    qb.push(" ESCAPE '\\' OR a.content_md LIKE ");
+    qb.push_bind(keyword);
+    qb.push(" ESCAPE '\\') ORDER BY a.published_at DESC LIMIT ");
+
+    qb.push_bind(PAGE_SIZE);
+    qb.push(" OFFSET ");
+    qb.push_bind(offset);
+
+    let rows = qb
+        .build_query_as::<ArticleListItemRow>()
+        .fetch_all(pool)
+        .await?;
+
+    let mut items = Vec::with_capacity(rows.len());
+    for row in rows {
+        let tags = tags_of_article(pool, row.id).await?;
+        items.push(build_summary_dto(row, tags)?);
+    }
+
+    Ok(ArticlePageDto {
+        items,
+        total: total.0,
+        page,
+        page_size,
+        total_pages,
+    })
 }

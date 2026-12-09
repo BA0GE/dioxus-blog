@@ -32,7 +32,7 @@ impl Config {
             database_url: env_nonempty("DATABASE_URL")
                 .unwrap_or_else(|| "sqlite://data/blog.db?mode=rwc".to_string()),
             upload_dir: PathBuf::from(
-                env_nonempty("UPLOAD_DIR").unwrap_or_else(|| "data/uploads".to_string()),
+                env_nonempty("UPLOAD_DIR").unwrap_or_else(|| "public/uploads".to_string()),
             ),
             admin_username: env_nonempty("ADMIN_USERNAME"),
             admin_password: env_nonempty("ADMIN_PASSWORD"),

@@ -8,7 +8,8 @@ use dioxus::prelude::*;
 use crate::components::admin_layout::AdminLayout;
 use crate::components::layout::AppShell;
 use crate::pages::admin::{
-    AdminArticleEdit, AdminArticleNew, AdminArticles, AdminCategories, AdminDashboard, AdminTags,
+    AdminArticleEdit, AdminArticleNew, AdminArticles, AdminCategories, AdminDashboard, AdminImport,
+    AdminTags,
 };
 use crate::pages::article::Article;
 use crate::pages::category::Category;
@@ -16,6 +17,7 @@ use crate::pages::home::Home;
 use crate::pages::login::Login;
 use crate::pages::profile::Profile;
 use crate::pages::register::Register;
+use crate::pages::search::Search;
 use crate::pages::tag::Tag;
 
 const FAVICON: Asset = asset!("/assets/favicon.ico");
@@ -47,6 +49,9 @@ pub enum Route {
     #[route("/tag/:slug?:page")]
     Tag { slug: String, page: Option<u32> },
 
+    #[route("/search?:q&:page")]
+    Search { q: Option<String>, page: Option<u32> },
+
     #[layout(AdminLayout)]
     #[route("/admin")]
     AdminDashboard {},
@@ -65,6 +70,9 @@ pub enum Route {
 
     #[route("/admin/tags")]
     AdminTags {},
+
+    #[route("/admin/import")]
+    AdminImport {},
 }
 
 /// 应用根组件。

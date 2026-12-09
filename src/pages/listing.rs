@@ -109,7 +109,7 @@ pub fn ArticleListing(
 
 /// 文章卡片。
 #[component]
-fn ArticleCard(item: ArticleSummaryDto) -> Element {
+pub fn ArticleCard(item: ArticleSummaryDto) -> Element {
     let published = item
         .published_at
         .map(|date| date.format("%Y-%m-%d").to_string())
@@ -146,7 +146,7 @@ fn ArticleCard(item: ArticleSummaryDto) -> Element {
 
 /// 分页控件：基于当前列表路由仅改变页码。
 #[component]
-fn Pagination(page: u32, total_pages: u32, base_route: Route) -> Element {
+pub fn Pagination(page: u32, total_pages: u32, base_route: Route) -> Element {
     let prev_page = page.saturating_sub(1).max(1);
     let next_page = (page + 1).min(total_pages);
 
@@ -159,6 +159,10 @@ fn Pagination(page: u32, total_pages: u32, base_route: Route) -> Element {
             },
             Route::Tag { slug, .. } => Route::Tag {
                 slug: slug.clone(),
+                page: Some(n),
+            },
+            Route::Search { q, .. } => Route::Search {
+                q: q.clone(),
                 page: Some(n),
             },
             other => other.clone(),
