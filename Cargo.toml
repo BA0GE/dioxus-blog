@@ -1,0 +1,50 @@
+[package]
+name = "dioxus-blog"
+version = "0.1.0"
+edition = "2021"
+description = "A personal blog system built with Rust and Dioxus"
+authors = ["weiguang"]
+
+[dependencies]
+dioxus = { version = "0.7", features = ["router", "fullstack"] }
+dioxus-logger = "0.7"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+chrono = { version = "0.4", features = ["serde"] }
+
+# 仅服务端（原生平台）依赖
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+sqlx = { version = "0.9", default-features = false, features = [
+    "runtime-tokio",
+    "sqlite",
+    "chrono",
+    "uuid",
+    "migrate",
+    "macros",
+] }
+tokio = "1"
+argon2 = "0.6"
+comrak = { version = "1.3", default-features = false, features = ["syntect-onig"] }
+ammonia = "4"
+uuid = { version = "1", features = ["v4"] }
+cookie = "0.18"
+dotenvy = "0.15"
+
+# 仅 Web 客户端依赖
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-sys = { version = "0.3", features = ["File", "FileList"] }
+wasm-bindgen-futures = "0.4"
+
+[features]
+# 平台特性由 dx serve / dx build 显式启用：
+# - 客户端构建启用 web
+# - 服务端构建启用 server
+default = []
+web = ["dioxus/web"]
+server = ["dioxus/server"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[profile.release]
+lto = true
