@@ -69,6 +69,10 @@ fn StatsPanel() -> Element {
                 span { class: "stat-value", "{stats.likes}" }
                 span { class: "stat-label", "点赞" }
             }
+            div { class: "stat-card",
+                span { class: "stat-value", "{stats.views_total}" }
+                span { class: "stat-label", "总阅读量" }
+            }
         }
         nav { class: "quick-links", "aria-label": "快捷操作",
             Link { to: Route::AdminArticleNew {}, class: "btn btn-primary", "新建文章" }

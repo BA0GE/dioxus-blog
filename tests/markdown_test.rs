@@ -15,7 +15,9 @@ fn renders_headings_lists_quotes_links() {
 [链接](https://example.com)
 "#,
     );
-    assert!(html.contains("<h1>标题</h1>"), "{html}");
+    // 标题带 id（目录锚点）与锚点链接（CSS 默认隐藏）。
+    assert!(html.contains(r#"<h1 id="标题">标题"#), "{html}");
+    assert!(html.contains("href=\"#标题\""), "{html}");
     assert!(html.contains("<li>列表项一</li>"), "{html}");
     assert!(html.contains("<blockquote>"), "{html}");
     assert!(html.contains(r#"href="https://example.com""#), "{html}");

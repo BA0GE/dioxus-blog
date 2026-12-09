@@ -89,6 +89,11 @@ pub fn App() -> Element {
         document::Meta { name: "viewport", content: "width=device-width, initial-scale=1" }
         document::Link { rel: "icon", href: FAVICON }
         document::Link { rel: "stylesheet", href: MAIN_CSS }
+        document::Link { rel: "alternate", r#type: "application/rss+xml", href: "/rss.xml", title: "Dioxus Blog RSS" }
+        // 首屏前应用主题（localStorage / 系统偏好），避免闪烁。
+        document::Script {
+            dangerous_inner_html: crate::components::theme::INIT_SCRIPT,
+        }
         Router::<Route> {}
     }
 }

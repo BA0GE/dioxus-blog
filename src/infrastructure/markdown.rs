@@ -28,6 +28,8 @@ pub fn render_markdown(markdown: &str) -> String {
     options.extension.autolink = true;
     options.extension.tasklist = true;
     options.extension.footnotes = true;
+    // 标题生成 id（空 = 无前缀），目录锚点依赖它。
+    options.extension.header_id_prefix = Some(String::new());
 
     let highlighter = SyntectAdapter::new(Some(CODE_THEME));
     let mut plugins = Plugins::default();
@@ -45,5 +47,9 @@ fn sanitize(html: &str) -> String {
         .add_tag_attributes("span", &["style", "class"])
         .add_tag_attributes("pre", &["class"])
         .add_tag_attributes("code", &["style", "class"]);
+    // 标题 id 用于目录锚点（comrak header_id_prefix 生成）。
+    for tag in ["h1", "h2", "h3", "h4", "h5", "h6"] {
+        builder.add_tag_attributes(tag, &["id"]);
+    }
     builder.clean(html).to_string()
 }

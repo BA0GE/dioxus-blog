@@ -32,7 +32,15 @@ dotenvy = "0.15"
 
 # 仅 Web 客户端依赖
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "0.3", features = ["File", "FileList"] }
+web-sys = { version = "0.3", features = [
+    "File",
+    "FileList",
+    "Window",
+    "Document",
+    "HtmlElement",
+    "Storage",
+    "MediaQueryList",
+] }
 wasm-bindgen-futures = "0.4"
 
 [features]

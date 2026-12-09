@@ -35,6 +35,7 @@
 | P3 文章与分类标签 | 文章 CRUD、草稿/发布、Markdown 渲染与代码高亮、首页分页、文章详情、分类/标签页、后台文章管理 | ✅ 完成（冒烟验证通过） |
 | P4 交互与导入 | 评论、点赞、搜索、Markdown 导入、封面/头像上传 | ✅ 完成（冒烟验证通过） |
 | P5 收尾 | 响应式完善、空态/错误态、无障碍、README、Linux 部署、全量验收 | ✅ 完成 |
+| P6 后续规划一 | 深色模式、RSS、阅读量统计、文章目录、SEO meta、上传动态服务 | ✅ 完成 |
 
 依赖关系：P1 → P2 → P3 → P4 → P5。
 
@@ -116,9 +117,28 @@
 - 封面上传：`admin_upload_image` 返回 `/uploads/xxx.png` 且静态服务 200 ✓。
 - 文章详情页 SSR：点赞栏、评论（1）、删除按钮 ✓；仪表盘显示评论/点赞统计 ✓。
 
+### P6 后续规划一（PRD 第 14 节）
+
+- [x] 深色模式：`[data-theme="dark"]` CSS 变量覆盖 + 导航切换按钮 +
+      localStorage 持久化 + `prefers-color-scheme` 默认 + 首屏内联脚本防闪烁。
+- [x] RSS：自定义 axum 路由 `/rss.xml`（RSS 2.0，最近 20 篇已发布，
+      XML 转义、RFC2822 日期、category 标签）；head 声明 alternate feed。
+- [x] 阅读量统计：`articles.view_count`（迁移 0007）+ 公开详情自增 +
+      文章页「N 次阅读」+ 仪表盘「总阅读量」。
+- [x] 文章目录：comrak `header_id_prefix` 生成标题 id（ammonia 白名单放行）+
+      `extract_headings` 从渲染 HTML 提取 + 文章页目录（≥2 标题）+ 锚点样式。
+- [x] SEO：文章页 description/og:title/og:description/og:type；首页 description。
+- [x] 上传动态服务：自定义路由 `/uploads/{key}` 逐请求读盘（新上传立即可见，
+      修复已知问题 8）；上传目录移至 `uploads/`（解决与静态嵌套的路由冲突）。
+- [x] 自定义服务端路由：main.rs 在 server 特性下用 `serve_dioxus_application`
+      + 额外路由；其余平台回退 `dioxus::launch`。
+- [x] 测试：RSS feed、阅读量自增、extract_headings（+3 个测试；markdown
+      测试更新标题锚点断言）。
+
 ## 5. 正在进行
 
-- 无（MVP P1-P5 完成）。剩余：Linux 服务器部署实测、PRD 后续规划项。
+- 无（MVP + P6 完成）。剩余：Linux 服务器部署实测、PRD 第 14 节其余项
+  （多作者投稿、第三方登录、邮件通知、定时发布、PostgreSQL 等）。
 
 ## 5.1 P2 冒烟验证结果（2026-12-09）
 
@@ -210,8 +230,9 @@
    清理尾部分隔符，链接统一使用。
 7. `dx serve` 的热重载在部分情况下不触发服务端重建，需要重启
    `dx serve`（开发体验问题，不影响产物）。
-8. release 模式下 dioxus 静态目录在启动时枚举一次，启动后新上传的文件
-   需要重启才可见（debug 模式动态服务，无此问题）。
+8. ~~release 模式下新上传文件需重启才可见~~：已修复 —— 上传改由自定义
+   axum 路由 `/uploads/{key}` 逐请求读盘提供（同时修复 public/uploads
+   与自定义路由的嵌套冲突：上传目录移到 `uploads/`）。
 9. Linux 部署流程已在 release 产物上验证（macOS），服务器实测待进行。
 10. ~~客户端路由参数变化时列表/详情数据不刷新~~（搜索 bug 根因）：已修复 ——
     `use_server_future` 只对信号响应且 key 仅在列表 diff 生效，
@@ -285,6 +306,16 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 `invalidate_user_cache()` 清空。
 
 ## 9. 最近更新
+
+### 2026-12-09（七）
+
+P6 后续规划第一轮（PRD 第 14 节）。
+
+- 深色模式（切换按钮 + localStorage + 系统偏好 + 防闪烁脚本）。
+- RSS（/rss.xml）、阅读量统计、文章目录、SEO meta。
+- 自定义服务端路由（/rss.xml、/uploads/{key} 动态服务，修复问题 8）。
+- 浏览器实测：主题切换持久化、TOC 锚点跳转、RSS/上传 200。
+- 验证：58 个测试通过；fmt/clippy/wasm check 干净。
 
 ### 2026-12-09（六）
 
@@ -366,5 +397,5 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 
 ---
 
-**当前状态：MVP（P1-P5）完成并通过冒烟验证与 release 构建验证；
-剩余 Linux 服务器部署实测与 PRD 后续规划项。**
+**当前状态：MVP（P1-P5）+ P6 后续规划一完成；
+剩余 Linux 服务器部署实测与 PRD 第 14 节其余项。**

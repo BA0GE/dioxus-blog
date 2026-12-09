@@ -6,6 +6,7 @@ use dioxus_logger::tracing;
 use crate::api;
 use crate::app::Route;
 use crate::components::session::{bump_session_version, SESSION_VERSION};
+use crate::components::theme::ThemeToggle;
 use crate::domain::user::UserDto;
 
 /// 全站布局组件（作为路由 layout 使用）。
@@ -65,6 +66,7 @@ pub fn AppShell() -> Element {
                         Link { to: Route::Home { page: None }.href(), class: "nav-link", "首页" }
                         Link { to: Route::Search { q: None, page: None }.href(), class: "nav-link", "搜索" }
                         {nav_right}
+                        ThemeToggle {}
                     }
                 }
             }
@@ -87,7 +89,11 @@ pub fn AppShell() -> Element {
                 }
             }
             footer { id: "site-footer",
-                div { class: "container", "Powered by Rust + Dioxus" }
+                div { class: "container",
+                    "Powered by Rust + Dioxus"
+                    " · "
+                    a { href: "/rss.xml", "RSS" }
+                }
             }
         }
     }

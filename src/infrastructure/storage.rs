@@ -1,7 +1,7 @@
 //! 文件上传存储（本地文件系统）。
 //!
-//! 上传文件写入 dioxus 静态资源目录（`public/uploads`），
-//! 由 fullstack 静态服务直接通过 `/uploads/...` 提供访问。
+//! 上传文件写入可执行文件旁的 `uploads/` 目录，由自定义 axum 路由
+//! `/uploads/{key}` 逐请求读盘提供（启动后新上传立即可见）。
 
 use std::path::{Path, PathBuf};
 
@@ -54,8 +54,8 @@ pub fn save_upload(filename: &str, bytes: &[u8]) -> Result<String, AppError> {
 
 /// 上传目录。
 ///
-/// 相对路径基于可执行文件所在目录解析（dioxus 的静态资源目录 `public/`
-/// 位于可执行文件旁边），这样上传的文件可以直接通过 `/uploads/...` 访问。
+/// 相对路径基于可执行文件所在目录解析（与 dioxus 的 `public/` 同级），
+/// 由自定义路由 `/uploads/{key}` 提供服务。
 pub fn upload_dir() -> PathBuf {
     let dir = config::current().upload_dir.clone();
     if dir.is_absolute() {
@@ -65,4 +65,57 @@ pub fn upload_dir() -> PathBuf {
         .ok()
         .and_then(|exe| exe.parent().map(|parent| parent.join(&dir)))
         .unwrap_or(dir)
+}
+
+/// 上传文件的 axum handler（自定义路由 `/uploads/{key}`）。
+///
+/// 每次请求读盘：启动后新上传的文件立即可见（不依赖静态目录枚举）。
+#[cfg(feature = "server")]
+pub async fn upload_route_handler(
+    dioxus::fullstack::axum::extract::Path(key): dioxus::fullstack::axum::extract::Path<String>,
+) -> dioxus::fullstack::axum::response::Response {
+    use dioxus::fullstack::axum::response::IntoResponse;
+
+    // 只允许安全的文件名字符，防止路径穿越。
+    let safe = !key.is_empty()
+        && key.len() < 128
+        && !key.contains("..")
+        && key
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_');
+
+    let not_found = || {
+        (
+            dioxus::fullstack::axum::http::StatusCode::NOT_FOUND,
+            "Not Found",
+        )
+            .into_response()
+    };
+
+    if !safe {
+        return not_found();
+    }
+
+    let bytes = match std::fs::read(upload_dir().join(&key)) {
+        Ok(bytes) => bytes,
+        Err(_) => return not_found(),
+    };
+
+    let content_type = match key.rsplit_once('.').map(|(_, ext)| ext) {
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("avif") => "image/avif",
+        _ => "application/octet-stream",
+    };
+
+    (
+        [(
+            dioxus::fullstack::axum::http::header::CONTENT_TYPE,
+            content_type,
+        )],
+        bytes,
+    )
+        .into_response()
 }

@@ -97,6 +97,89 @@ pub struct ArticleDetailDto {
     pub liked_by_me: bool,
     /// 评论数（公开详情填充）。
     pub comment_count: i64,
+    /// 阅读量。
+    pub view_count: i64,
+}
+
+/// 文章标题目录项（从渲染后 HTML 提取）。
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HeadingDto {
+    pub level: u8,
+    pub id: String,
+    pub text: String,
+}
+
+/// 从渲染后的 HTML 中提取带 id 的标题（用于目录）。
+///
+/// 仅做字符串扫描（不引入 HTML 解析依赖）：匹配 `<h1>`-`<h6>` 且带
+/// `id` 属性的开始标签，文本为开始/结束标签之间的内容去标签。
+pub fn extract_headings(html: &str) -> Vec<HeadingDto> {
+    let mut result = Vec::new();
+    let bytes = html.as_bytes();
+    let mut pos = 0;
+
+    while pos < bytes.len() {
+        // 找下一个 "<h"。
+        let Some(start) = html[pos..].find("<h") else {
+            break;
+        };
+        let start = pos + start;
+        let Some(after) = html[start + 2..].chars().next() else {
+            break;
+        };
+        if !after.is_ascii_digit() {
+            pos = start + 2;
+            continue;
+        }
+        let level = after as u8 - b'0';
+        let Some(tag_end) = html[start..].find('>') else {
+            break;
+        };
+        let tag_end = start + tag_end;
+        let open_tag = &html[start..=tag_end];
+        let close = format!("</h{level}>");
+
+        // 提取 id 属性。
+        let id = extract_attr(open_tag, "id");
+        let Some(content_end) = html[tag_end..].find(&close) else {
+            pos = tag_end + 1;
+            continue;
+        };
+        let inner = &html[tag_end + 1..tag_end + content_end];
+
+        if let Some(id) = id {
+            let text = strip_tags(inner);
+            if !text.is_empty() {
+                result.push(HeadingDto { level, id, text });
+            }
+        }
+        pos = tag_end + content_end + close.len();
+    }
+
+    result
+}
+
+/// 从标签字符串中提取属性值（仅处理 `name="value"` 形式）。
+fn extract_attr(tag: &str, name: &str) -> Option<String> {
+    let needle_prefix = format!(" {name}=\"");
+    let start = tag.find(&needle_prefix)? + needle_prefix.len();
+    let end = tag[start..].find('"')? + start;
+    Some(tag[start..end].to_string())
+}
+
+/// 去除 HTML 标签，保留文本。
+fn strip_tags(fragment: &str) -> String {
+    let mut out = String::new();
+    let mut in_tag = false;
+    for ch in fragment.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out.trim().to_string()
 }
 
 /// 管理后台编辑表单数据（原始 Markdown）。
@@ -190,6 +273,7 @@ pub struct AdminStatsDto {
     pub users: i64,
     pub comments: i64,
     pub likes: i64,
+    pub views_total: i64,
 }
 
 /// 校验标题：1-100 个字符。

@@ -1181,3 +1181,111 @@ select {
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* ---------- P6: 深色模式 / 目录 / 阅读量 ---------- */
+
+[data-theme="dark"] {
+    --color-bg: #0d1117;
+    --color-bg-soft: #161b22;
+    --color-text: #e6edf3;
+    --color-text-muted: #8b949e;
+    --color-border: #30363d;
+    --color-primary: #4493f8;
+    --color-primary-hover: #6cb2ff;
+    --color-danger: #f85149;
+    color-scheme: dark;
+}
+
+[data-theme="dark"] body {
+    background: var(--color-bg);
+    color: var(--color-text);
+}
+
+[data-theme="dark"] .article-card,
+[data-theme="dark"] .comment-item,
+[data-theme="dark"] .stat-card,
+[data-theme="dark"] .admin-table tbody tr,
+[data-theme="dark"] input,
+[data-theme="dark"] textarea,
+[data-theme="dark"] select {
+    background: var(--color-bg-soft);
+    color: var(--color-text);
+}
+
+.theme-toggle {
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: transparent;
+    padding: 0.25rem 0.6rem;
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1.4;
+}
+
+.theme-toggle:hover {
+    border-color: var(--color-primary);
+}
+
+.article-toc {
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-primary);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    margin: 1.25rem 0;
+    background: var(--color-bg-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.article-toc strong {
+    font-size: 0.9rem;
+    color: var(--color-text-muted);
+}
+
+.article-toc a {
+    color: var(--color-text);
+    text-decoration: none;
+    font-size: 0.92rem;
+}
+
+.article-toc a:hover {
+    color: var(--color-primary);
+}
+
+.article-toc .toc-level-3,
+.article-toc .toc-level-4,
+.article-toc .toc-level-5,
+.article-toc .toc-level-6 {
+    padding-left: 0.9rem;
+    font-size: 0.85rem;
+    color: var(--color-text-muted);
+}
+
+/* 标题锚点链接默认隐藏，悬停显示。 */
+.article-content h1 .anchor,
+.article-content h2 .anchor,
+.article-content h3 .anchor,
+.article-content h4 .anchor,
+.article-content h5 .anchor,
+.article-content h6 .anchor {
+    text-decoration: none;
+    opacity: 0;
+    margin-left: 0.35rem;
+    color: var(--color-text-muted);
+    transition: opacity 0.15s ease;
+}
+
+.article-content h1:hover .anchor,
+.article-content h2:hover .anchor,
+.article-content h3:hover .anchor,
+.article-content h4:hover .anchor,
+.article-content h5:hover .anchor,
+.article-content h6:hover .anchor {
+    opacity: 0.7;
+}
+
+.article-views {
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}

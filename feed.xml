@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+<channel>
+<title>Dioxus Blog</title>
+<link>http://localhost:8080</link>
+<description>Rust + Dioxus 个人博客</description>
+<language>zh-CN</language>
+<lastBuildDate>Wed, 9 Dec 2026 04:47:53 +0000</lastBuildDate>
+<item>
+<title>P4 冒烟文章</title>
+<link>http://localhost:8080/post/2</link>
+<guid isPermaLink="true">http://localhost:8080/post/2</guid>
+<pubDate>Wed, 9 Dec 2026 03:47:38 +0000</pubDate>
+<description>搜索关键词 **smoke** 测试。</description>
+<category>smoke</category>
+</item>
+<item>
+<title>Dioxus 入门</title>
+<link>http://localhost:8080/post/1</link>
+<guid isPermaLink="true">http://localhost:8080/post/1</guid>
+<pubDate>Wed, 9 Dec 2026 03:16:39 +0000</pubDate>
+<description>这是**第一篇**文章。</description>
+<category>dioxus</category>
+<category>rust</category>
+</item>
+</channel>
+</rss>

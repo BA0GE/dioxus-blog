@@ -16,6 +16,8 @@ pub struct Config {
     pub admin_password: Option<String>,
     /// Session Cookie 名称。
     pub session_cookie_name: String,
+    /// 站点公开地址（RSS/og 链接用）。
+    pub site_url: String,
 }
 
 fn env_nonempty(key: &str) -> Option<String> {
@@ -32,12 +34,14 @@ impl Config {
             database_url: env_nonempty("DATABASE_URL")
                 .unwrap_or_else(|| "sqlite://data/blog.db?mode=rwc".to_string()),
             upload_dir: PathBuf::from(
-                env_nonempty("UPLOAD_DIR").unwrap_or_else(|| "public/uploads".to_string()),
+                env_nonempty("UPLOAD_DIR").unwrap_or_else(|| "uploads".to_string()),
             ),
             admin_username: env_nonempty("ADMIN_USERNAME"),
             admin_password: env_nonempty("ADMIN_PASSWORD"),
             session_cookie_name: env_nonempty("SESSION_COOKIE_NAME")
                 .unwrap_or_else(|| "blog_session".to_string()),
+            site_url: env_nonempty("SITE_URL")
+                .unwrap_or_else(|| "http://localhost:8080".to_string()),
         }
     }
 }

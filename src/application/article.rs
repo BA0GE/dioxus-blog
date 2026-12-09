@@ -88,6 +88,7 @@ struct DetailRow {
     summary: String,
     content_md: String,
     cover_path: Option<String>,
+    view_count: i64,
     status: String,
     category_id: Option<i64>,
     updated_at: DateTime<Utc>,
@@ -227,7 +228,7 @@ async fn count_published(
 /// 文章详情（含渲染后的 HTML 与作者信息）。
 pub async fn get_detail(pool: &db::Db, id: i64) -> Result<Option<ArticleDetailDto>, AppError> {
     let row = sqlx::query_as::<_, DetailRow>(
-        "SELECT a.id, a.title, a.summary, a.content_md, a.cover_path, a.status,
+        "SELECT a.id, a.title, a.summary, a.content_md, a.cover_path, a.view_count, a.status,
                 a.category_id, a.updated_at, a.published_at,
                 u.display_name AS author_name, u.username AS author_username,
                 c.name AS category_name, c.slug AS category_slug
@@ -268,6 +269,7 @@ pub async fn get_detail(pool: &db::Db, id: i64) -> Result<Option<ArticleDetailDt
         like_count: 0,
         liked_by_me: false,
         comment_count: 0,
+        view_count: row.view_count,
     }))
 }
 
@@ -516,6 +518,12 @@ pub async fn get_public_detail(
     let detail = get_detail(pool, id).await?;
     match detail {
         Some(mut d) if d.status.is_published() => {
+            // 公开访问计入阅读量。
+            sqlx::query("UPDATE articles SET view_count = view_count + 1 WHERE id = ?")
+                .bind(d.id)
+                .execute(pool)
+                .await?;
+            d.view_count += 1;
             let viewer = crate::application::auth::current_user(pool).await?;
             d.like_count = crate::application::like::count(pool, d.id).await?;
             d.liked_by_me = match &viewer {

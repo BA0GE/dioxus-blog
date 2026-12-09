@@ -57,8 +57,33 @@ fn ArticleView(article: ArticleDetailDto) -> Element {
         .published_at
         .map(|date| date.format("%Y-%m-%d %H:%M").to_string())
         .unwrap_or_default();
+    let views = article.view_count;
+
+    // 目录：渲染后 HTML 中带 id 的标题（≥2 个时显示）。
+    let headings = crate::domain::article::extract_headings(&article.content_html);
+    let toc: Element = if headings.len() >= 2 {
+        let items = headings.clone();
+        rsx! {
+            nav { class: "article-toc", "aria-label": "文章目录",
+                strong { "目录" }
+                for heading in items {
+                    a {
+                        href: "#{heading.id}",
+                        class: "toc-level-{heading.level}",
+                        "{heading.text}"
+                    }
+                }
+            }
+        }
+    } else {
+        rsx! {}
+    };
 
     rsx! {
+        document::Meta { name: "description", content: article.summary.clone() }
+        document::Meta { property: "og:title", content: article.title.clone() }
+        document::Meta { property: "og:description", content: article.summary.clone() }
+        document::Meta { property: "og:type", content: "article" }
         article { class: "article-detail",
             header { class: "article-header",
                 h1 { "{article.title}" }
@@ -71,6 +96,7 @@ fn ArticleView(article: ArticleDetailDto) -> Element {
                     if !published.is_empty() {
                         span { class: "article-date", "发布于 {published}" }
                     }
+                    span { class: "article-views", "{views} 次阅读" }
                 }
                 div { class: "article-terms",
                     if let Some(category) = &article.category {
@@ -92,6 +118,7 @@ fn ArticleView(article: ArticleDetailDto) -> Element {
             if let Some(cover) = &article.cover_path {
                 img { class: "article-cover", src: "{cover}", alt: "{article.title}" }
             }
+            {toc}
             div {
                 class: "article-content",
                 dangerous_inner_html: article.content_html,

@@ -21,6 +21,9 @@ Dioxus Blog 是一个面向个人博主的博客程序：博主通过 Web 管理
 - 评论系统（登录发表、本人或管理员删除）。
 - 点赞系统（切换、计数、防重复）。
 - 用户个人主页（头像、简介、注册时间、本人编辑）。
+- 深色模式（localStorage + 系统偏好，首屏无闪烁）。
+- 文章目录（渲染后标题锚点）与阅读量统计。
+- RSS 订阅（`/rss.xml`）与 SEO meta（description / og）。
 
 ### 管理后台
 
@@ -76,7 +79,7 @@ dx serve
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `DATABASE_URL` | `sqlite://data/blog.db?mode=rwc` | SQLite 连接地址 |
-| `UPLOAD_DIR` | `public/uploads` | 上传目录（相对路径基于可执行文件解析） |
+| `UPLOAD_DIR` | `uploads` | 上传目录（相对路径基于可执行文件解析） |
 | `ADMIN_USERNAME` | — | 初始管理员用户名（仅用户表为空时生效） |
 | `ADMIN_PASSWORD` | — | 初始管理员密码 |
 | `SESSION_COOKIE_NAME` | `blog_session` | Session Cookie 名称 |
@@ -148,9 +151,8 @@ WantedBy=multi-user.target
 注意事项：
 
 - `DATABASE_URL` 为相对路径时基于工作目录解析；部署时建议用绝对路径。
-- 上传目录（`public/uploads`）必须与服务端二进制旁的 `public/` 一致。
-- release 模式下静态目录在启动时枚举一次，启动后新上传的文件
-  需要重启服务才可见。
+- 上传目录（`UPLOAD_DIR`，默认 `uploads/`）位于可执行文件旁，由服务端
+  自定义路由 `/uploads/{key}` 提供，启动后新上传立即可见。
 
 ## 数据备份
 
@@ -161,7 +163,7 @@ WantedBy=multi-user.target
 sqlite3 data/blog.db ".backup backup/blog-$(date +%F).db"
 
 # 上传资源
-cp -r public/uploads backup/uploads-$(date +%F)
+cp -r uploads backup/uploads-$(date +%F)
 ```
 
 ## 安全说明

@@ -413,6 +413,11 @@ pub async fn admin_stats() -> Result<AdminStatsDto, ServerFnError> {
     let likes = crate::application::like::count_all(pool)
         .await
         .map_err(sf_err)?;
+    let views_total: (i64,) = sqlx::query_as("SELECT COALESCE(SUM(view_count), 0) FROM articles")
+        .fetch_one(pool)
+        .await
+        .map_err(AppError::from)
+        .map_err(sf_err)?;
     Ok(AdminStatsDto {
         articles_total,
         articles_published,
@@ -421,6 +426,7 @@ pub async fn admin_stats() -> Result<AdminStatsDto, ServerFnError> {
         users,
         comments,
         likes,
+        views_total: views_total.0,
     })
 }
 
@@ -500,6 +506,37 @@ pub async fn admin_list_users(
     crate::application::user::admin_list(pool, page.unwrap_or(1))
         .await
         .map_err(sf_err)
+}
+
+// ---------- RSS 与上传（自定义路由 handler） ----------
+
+/// RSS feed handler（`GET /rss.xml`）。
+#[cfg(feature = "server")]
+pub async fn rss_feed_handler() -> dioxus::fullstack::axum::response::Response {
+    use dioxus::fullstack::axum::response::IntoResponse;
+
+    let Ok(pool) = crate::infrastructure::db::pool().await else {
+        return (
+            dioxus::fullstack::axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "db unavailable",
+        )
+            .into_response();
+    };
+    match crate::application::rss::build_feed(pool, &crate::config::current().site_url).await {
+        Ok(xml) => (
+            [(
+                dioxus::fullstack::axum::http::header::CONTENT_TYPE,
+                crate::application::rss::CONTENT_TYPE,
+            )],
+            xml,
+        )
+            .into_response(),
+        Err(_) => (
+            dioxus::fullstack::axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+            "feed error",
+        )
+            .into_response(),
+    }
 }
 
 // ---------- Markdown 预览 ----------
