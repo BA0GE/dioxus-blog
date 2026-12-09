@@ -36,11 +36,18 @@ fn is_postgres(url: &str) -> bool {
 
 /// 迁移目录（按后端选择）。
 fn migrations_dir(url: &str) -> PathBuf {
-    if is_postgres(url) {
-        PathBuf::from("migrations_pg")
+    let name = if is_postgres(url) {
+        "migrations_pg"
     } else {
-        PathBuf::from("migrations")
+        "migrations"
+    };
+    // 优先当前工作目录（开发时从项目根启动）；部署时二进制可能位于
+    // 其他目录，回退到编译期清单目录。
+    let local = PathBuf::from(name);
+    if local.is_dir() {
+        return local;
     }
+    Path::new(env!("CARGO_MANIFEST_DIR")).join(name)
 }
 
 async fn init() -> Result<Db, AppError> {
