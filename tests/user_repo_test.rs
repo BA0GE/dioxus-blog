@@ -4,6 +4,8 @@ use chrono::Utc;
 use dioxus_blog::application::{auth, user};
 use dioxus_blog::domain::user::Role;
 use dioxus_blog::infrastructure::db;
+#[allow(unused_imports)]
+use dioxus_blog::infrastructure::db::ts_encode;
 
 async fn setup() -> db::Db {
     db::in_memory_pool().await.unwrap()
@@ -121,8 +123,8 @@ async fn session_lookup_and_expiry() {
     )
     .bind(&token)
     .bind(created.id)
-    .bind(now + chrono::Duration::days(1))
-    .bind(now)
+    .bind(ts_encode(&(now + chrono::Duration::days(1))))
+    .bind(ts_encode(&now))
     .execute(&pool)
     .await
     .unwrap();
@@ -142,8 +144,8 @@ async fn session_lookup_and_expiry() {
     )
     .bind("expired-token")
     .bind(created.id)
-    .bind(now - chrono::Duration::days(1))
-    .bind(now)
+    .bind(ts_encode(&(now - chrono::Duration::days(1))))
+    .bind(ts_encode(&now))
     .execute(&pool)
     .await
     .unwrap();
@@ -190,7 +192,7 @@ async fn invalid_role_rejected_by_check_constraint() {
         "INSERT INTO users (username, email, password_hash, display_name, bio, avatar_path, role, created_at)
          VALUES ('eve', 'eve@example.com', 'h', 'Eve', '', NULL, 'root', ?)",
     )
-    .bind(Utc::now())
+    .bind(ts_encode(&Utc::now()))
     .execute(&pool)
     .await;
     assert!(matches!(result, Err(sqlx::Error::Database(_))));

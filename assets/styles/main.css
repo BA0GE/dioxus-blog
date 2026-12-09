@@ -1289,3 +1289,88 @@ select {
     color: var(--color-text-muted);
     font-size: 0.85rem;
 }
+
+/* ---------- P6b: 护眼主题（sepia） ---------- */
+
+[data-theme="sepia"] {
+    --color-bg: #f4ecd8;
+    --color-bg-soft: #ece0c8;
+    --color-text: #433422;
+    --color-text-muted: #6b5842;
+    --color-border: #d8c9a3;
+    --color-primary: #8a6d3b;
+    --color-primary-hover: #6b5429;
+    --color-danger: #b0413e;
+    color-scheme: light;
+}
+
+[data-theme="sepia"] body {
+    background: var(--color-bg);
+    color: var(--color-text);
+}
+
+[data-theme="sepia"] .article-card,
+[data-theme="sepia"] .comment-item,
+[data-theme="sepia"] .stat-card,
+[data-theme="sepia"] .admin-table tbody tr,
+[data-theme="sepia"] input,
+[data-theme="sepia"] textarea,
+[data-theme="sepia"] select {
+    background: var(--color-bg-soft);
+    color: var(--color-text);
+}
+
+/* ---------- P6b: 定时发布徽标 ---------- */
+
+.badge-scheduled {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    background: #e7f0fd;
+    color: #2f6fd0;
+    border: 1px solid #b6d0f5;
+}
+
+[data-theme="dark"] .badge-scheduled {
+    background: #16273e;
+    color: #79b8ff;
+    border-color: #2b4a75;
+}
+
+[data-theme="sepia"] .badge-scheduled {
+    background: #e8dcc0;
+    color: #7a5c22;
+    border-color: #cbb682;
+}
+
+/* ---------- P6b: OAuth 登录 ---------- */
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 1rem 0;
+    color: var(--color-text-muted);
+    font-size: 0.85rem;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    border-top: 1px solid var(--color-border);
+}
+
+.oauth-github {
+    display: block;
+    text-align: center;
+    text-decoration: none;
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+}
+
+.oauth-github:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}

@@ -53,6 +53,7 @@ fn AdminArticlesPage(page: Option<u32>, status: Option<String>) -> Element {
                     tr {
                         th { "标题" }
                         th { "状态" }
+                        th { "作者" }
                         th { "分类" }
                         th { "更新时间" }
                         th { "操作" }
@@ -149,12 +150,15 @@ fn ArticleRow(
                 Link { to: Route::AdminArticleEdit { id: item.id }, "{item.title}" }
             }
             td {
-                if item.status.is_published() {
+                if item.scheduled {
+                    span { class: "badge badge-scheduled", "定时" }
+                } else if item.status.is_published() {
                     span { class: "badge badge-published", "已发布" }
                 } else {
                     span { class: "badge badge-draft", "草稿" }
                 }
             }
+            td { "{item.author_name}" }
             td {
                 if let Some(category) = &item.category {
                     "{category.name}"

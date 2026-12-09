@@ -22,6 +22,25 @@ pub fn sf_err(err: AppError) -> ServerFnError {
     }
 }
 
+/// 解析定时发布时间（RFC3339 或 datetime-local 的 `YYYY-MM-DDTHH:MM`）。
+#[cfg(feature = "server")]
+fn parse_publish_at(
+    raw: Option<&str>,
+) -> Result<Option<chrono::DateTime<chrono::Utc>>, ServerFnError> {
+    let Some(raw) = raw.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    let parsed = chrono::DateTime::parse_from_rfc3339(raw)
+        .map(|value| value.with_timezone(&chrono::Utc))
+        .or_else(|_| {
+            chrono::NaiveDateTime::parse_from_str(raw, "%Y-%m-%dT%H:%M").map(|naive| {
+                chrono::DateTime::<chrono::Utc>::from_naive_utc_and_offset(naive, chrono::Utc)
+            })
+        })
+        .map_err(|_| sf_err(AppError::Validation("发布时间格式无效".to_string())))?;
+    Ok(Some(parsed))
+}
+
 /// 提取面向用户的错误消息。
 pub fn friendly_message(err: &ServerFnError) -> String {
     match err {
@@ -297,15 +316,37 @@ pub async fn admin_list_articles(
                 .ok_or_else(|| sf_err(AppError::Validation("状态参数无效".to_string())))?,
         ),
     };
-    crate::application::article::admin_list(pool, status, page.unwrap_or(1))
+    crate::application::article::admin_list(pool, status, None, page.unwrap_or(1))
         .await
         .map_err(sf_err)
+}
+
+/// 编辑器数据（管理后台或个人投稿，由 `mine` 区分权限）。
+#[server]
+pub async fn editor_data(
+    article_id: Option<i64>,
+    mine: bool,
+) -> Result<EditorDataDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    if mine {
+        my_editor_data_inner(pool, article_id).await
+    } else {
+        admin_editor_data_inner(pool, article_id).await
+    }
 }
 
 /// 管理后台编辑器数据（文章 + 分类列表）。
 #[server]
 pub async fn admin_editor_data(article_id: Option<i64>) -> Result<EditorDataDto, ServerFnError> {
     let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    admin_editor_data_inner(pool, article_id).await
+}
+
+#[cfg(feature = "server")]
+async fn admin_editor_data_inner(
+    pool: &crate::infrastructure::db::Db,
+    article_id: Option<i64>,
+) -> Result<EditorDataDto, ServerFnError> {
     crate::application::auth::require_admin(pool)
         .await
         .map_err(sf_err)?;
@@ -332,6 +373,7 @@ pub async fn admin_save_article(input: SaveArticleForm) -> Result<i64, ServerFnE
         .await
         .map_err(sf_err)?;
     use crate::domain::article::{ArticleStatus, SaveArticleInput};
+    let publish_at = parse_publish_at(input.publish_at.as_deref())?;
     let article = crate::application::article::save_article(
         pool,
         &SaveArticleInput {
@@ -342,6 +384,7 @@ pub async fn admin_save_article(input: SaveArticleForm) -> Result<i64, ServerFnE
             cover_path: input.cover_path,
             category_id: input.category_id,
             tag_names: input.tag_names,
+            publish_at,
             status: if input.published {
                 ArticleStatus::Published
             } else {
@@ -506,6 +549,205 @@ pub async fn admin_list_users(
     crate::application::user::admin_list(pool, page.unwrap_or(1))
         .await
         .map_err(sf_err)
+}
+
+// ---------- 个人投稿（多作者） ----------
+
+/// 我的文章列表。
+#[server]
+pub async fn my_articles(page: Option<u32>) -> Result<ArticlePageDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    crate::application::article::admin_list(pool, None, Some(user.id), page.unwrap_or(1))
+        .await
+        .map_err(sf_err)
+}
+
+/// 我的文章编辑器数据（仅作者本人或管理员）。
+#[server]
+pub async fn my_editor_data(article_id: Option<i64>) -> Result<EditorDataDto, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    my_editor_data_inner(pool, article_id).await
+}
+
+#[cfg(feature = "server")]
+async fn my_editor_data_inner(
+    pool: &crate::infrastructure::db::Db,
+    article_id: Option<i64>,
+) -> Result<EditorDataDto, ServerFnError> {
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    let article = match article_id {
+        Some(id) => {
+            let author_id = crate::application::article::author_of(pool, id)
+                .await
+                .map_err(sf_err)?
+                .ok_or_else(|| sf_err(AppError::NotFound("文章".to_string())))?;
+            if !crate::application::article::can_manage(&user, author_id) {
+                return Err(sf_err(AppError::Forbidden));
+            }
+            crate::application::article::get_for_edit(pool, id)
+                .await
+                .map_err(sf_err)?
+        }
+        None => None,
+    };
+    let categories = crate::application::taxonomy::list_categories(pool)
+        .await
+        .map_err(sf_err)?;
+    Ok(EditorDataDto {
+        article,
+        categories: categories.iter().map(TermDto::from).collect(),
+    })
+}
+
+/// 保存我的文章（新建作者为本人；编辑保留原作者）。
+#[server]
+pub async fn my_save_article(input: SaveArticleForm) -> Result<i64, ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    let publish_at = parse_publish_at(input.publish_at.as_deref())?;
+    let author_id = match input.id {
+        None => user.id,
+        Some(id) => {
+            let author = crate::application::article::author_of(pool, id)
+                .await
+                .map_err(sf_err)?
+                .ok_or_else(|| sf_err(AppError::NotFound("文章".to_string())))?;
+            if !crate::application::article::can_manage(&user, author) {
+                return Err(sf_err(AppError::Forbidden));
+            }
+            author
+        }
+    };
+    use crate::domain::article::{ArticleStatus, SaveArticleInput};
+    let article = crate::application::article::save_article(
+        pool,
+        &SaveArticleInput {
+            id: input.id,
+            title: input.title,
+            summary: input.summary,
+            content_md: input.content_md,
+            cover_path: input.cover_path,
+            category_id: input.category_id,
+            tag_names: input.tag_names,
+            publish_at,
+            status: if input.published {
+                ArticleStatus::Published
+            } else {
+                ArticleStatus::Draft
+            },
+            author_id,
+        },
+    )
+    .await
+    .map_err(sf_err)?;
+    Ok(article.id)
+}
+
+/// 删除我的文章（作者本人或管理员）。
+#[server]
+pub async fn my_delete_article(id: i64) -> Result<(), ServerFnError> {
+    let pool = crate::infrastructure::db::pool().await.map_err(sf_err)?;
+    let user = crate::application::auth::require_user(pool)
+        .await
+        .map_err(sf_err)?;
+    let author = crate::application::article::author_of(pool, id)
+        .await
+        .map_err(sf_err)?
+        .ok_or_else(|| sf_err(AppError::NotFound("文章".to_string())))?;
+    if !crate::application::article::can_manage(&user, author) {
+        return Err(sf_err(AppError::Forbidden));
+    }
+    crate::application::article::delete_article(pool, id)
+        .await
+        .map_err(sf_err)
+}
+
+// ---------- 第三方登录（GitHub OAuth） ----------
+
+/// 是否配置了 GitHub OAuth（登录页显示入口）。
+#[server]
+pub async fn oauth_enabled() -> Result<bool, ServerFnError> {
+    let cfg = crate::config::current();
+    Ok(cfg.github_client_id.is_some() && cfg.github_client_secret.is_some())
+}
+
+/// GitHub 授权重定向（`GET /auth/github`）。
+#[cfg(feature = "server")]
+pub async fn github_login() -> dioxus::fullstack::axum::response::Response {
+    use dioxus::fullstack::axum::response::IntoResponse;
+
+    let cfg = crate::config::current();
+    let Some(client_id) = cfg.github_client_id.clone() else {
+        return dioxus::fullstack::axum::response::Redirect::to("/").into_response();
+    };
+    dioxus::fullstack::axum::response::Redirect::to(&crate::infrastructure::oauth::authorize_url(
+        &client_id,
+    ))
+    .into_response()
+}
+
+/// GitHub 回调（`GET /auth/github/callback?code=...`）。
+#[cfg(feature = "server")]
+pub async fn github_callback(
+    dioxus::fullstack::axum::extract::Query(params): dioxus::fullstack::axum::extract::Query<
+        CallbackQuery,
+    >,
+) -> dioxus::fullstack::axum::response::Response {
+    use dioxus::fullstack::axum::response::IntoResponse;
+
+    let redirect_home = || -> dioxus::fullstack::axum::response::Response {
+        dioxus::fullstack::axum::response::Redirect::to("/").into_response()
+    };
+
+    let cfg = crate::config::current();
+    let (Some(client_id), Some(client_secret)) = (
+        cfg.github_client_id.clone(),
+        cfg.github_client_secret.clone(),
+    ) else {
+        return redirect_home();
+    };
+
+    let Ok(pool) = crate::infrastructure::db::pool().await else {
+        return redirect_home();
+    };
+    let Ok(token) =
+        crate::infrastructure::oauth::exchange_code(&client_id, &client_secret, &params.code).await
+    else {
+        return redirect_home();
+    };
+    let Ok(profile) = crate::infrastructure::oauth::fetch_profile(&token).await else {
+        return redirect_home();
+    };
+    let Ok(user) = crate::application::user::upsert_github_user(
+        pool,
+        &profile.id,
+        &profile.login,
+        profile.name.as_deref(),
+        profile.email.as_deref(),
+        profile.avatar_url.as_deref(),
+    )
+    .await
+    else {
+        return redirect_home();
+    };
+
+    match crate::application::auth::start_session(pool, user.id).await {
+        Ok(()) => redirect_home(),
+        Err(_) => redirect_home(),
+    }
+}
+
+/// 回调查询参数。
+#[derive(serde::Deserialize)]
+pub struct CallbackQuery {
+    pub code: String,
 }
 
 // ---------- RSS 与上传（自定义路由 handler） ----------

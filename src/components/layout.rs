@@ -45,6 +45,11 @@ pub fn AppShell() -> Element {
                 Link { to: Route::AdminDashboard {}, class: "nav-link", "管理后台" }
             }
             Link {
+                to: Route::MyArticles { page: None }.href(),
+                class: "nav-link",
+                "我的文章"
+            }
+            Link {
                 to: Route::Profile { username: dto.username.clone() },
                 class: "nav-link",
                 "{dto.display_name}"

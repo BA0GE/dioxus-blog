@@ -44,6 +44,11 @@ pub enum AppError {
     /// 内部错误（不向用户展示细节）。
     #[error("服务器内部错误")]
     Internal,
+
+    /// 外部服务错误（GitHub OAuth / SMTP 等，细节只进日志）。
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("外部服务调用失败")]
+    External(String),
 }
 
 impl AppError {
@@ -62,7 +67,9 @@ impl AppError {
             AppError::Conflict(_) => 409,
             AppError::Internal => 500,
             #[cfg(not(target_arch = "wasm32"))]
-            AppError::Db(_) | AppError::Io(_) | AppError::Migration(_) => 500,
+            AppError::Db(_) | AppError::Io(_) | AppError::Migration(_) | AppError::External(_) => {
+                500
+            }
         }
     }
 }

@@ -35,6 +35,7 @@ fn input(author_id: i64, id: Option<i64>, title: &str, status: ArticleStatus) ->
         cover_path: None,
         category_id: None,
         tag_names: vec![],
+        publish_at: None,
         status,
         author_id,
     }
@@ -261,10 +262,10 @@ async fn admin_list_and_stats() {
     .await
     .unwrap();
 
-    let all = article::admin_list(&pool, None, 1).await.unwrap();
+    let all = article::admin_list(&pool, None, None, 1).await.unwrap();
     assert_eq!(all.total, 2);
 
-    let drafts = article::admin_list(&pool, Some(ArticleStatus::Draft), 1)
+    let drafts = article::admin_list(&pool, Some(ArticleStatus::Draft), None, 1)
         .await
         .unwrap();
     assert_eq!(drafts.total, 1);

@@ -11,7 +11,7 @@ pub mod users;
 pub use articles::AdminArticles;
 pub use comments::AdminComments;
 pub use dashboard::AdminDashboard;
-pub use editor::{AdminArticleEdit, AdminArticleNew};
+pub use editor::{AdminArticleEdit, AdminArticleNew, MyArticleEdit, MyArticleNew};
 pub use import::AdminImport;
 pub use terms::{AdminCategories, AdminTags};
 pub use users::AdminUsers;

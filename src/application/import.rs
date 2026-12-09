@@ -203,7 +203,7 @@ pub async fn import_article(
     // 分类按名称精确匹配；不存在则忽略（不自动创建分类）。
     let category_id = match &imported.category {
         Some(name) => {
-            let row: Option<(i64,)> = sqlx::query_as("SELECT id FROM categories WHERE name = ?")
+            let row: Option<(i64,)> = sqlx::query_as("SELECT id FROM categories WHERE name = $1")
                 .bind(name.trim())
                 .fetch_optional(pool)
                 .await?;
@@ -222,6 +222,7 @@ pub async fn import_article(
             cover_path: None,
             category_id,
             tag_names: imported.tags.clone(),
+            publish_at: None,
             status: ArticleStatus::Draft,
             author_id,
         },
@@ -234,7 +235,7 @@ pub async fn import_article(
         tag_count: {
             // 统计该文章实际关联的标签数。
             let row: (i64,) =
-                sqlx::query_as("SELECT COUNT(*) FROM article_tags WHERE article_id = ?")
+                sqlx::query_as("SELECT COUNT(*) FROM article_tags WHERE article_id = $1")
                     .bind(saved.id)
                     .fetch_one(pool)
                     .await?;

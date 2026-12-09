@@ -9,9 +9,9 @@
 | UI 框架 | Dioxus 0.7（fullstack + router） |
 | 应用方向 | 个人博客系统 |
 | 目标平台 | Web |
-| 数据库 | SQLite（sqlx 0.9，WAL 模式） |
+| 数据库 | SQLite / PostgreSQL（sqlx 0.9 AnyPool，SQLite WAL 模式） |
 | 部署方式 | 本地运行、Linux 服务器部署 |
-| 当前阶段 | MVP 完成（P1-P5），待 Linux 服务器部署实测 |
+| 当前阶段 | MVP + P6（两轮）完成，待 Linux 服务器部署实测 |
 | 需求状态 | 已确认 |
 | 业务开发状态 | 进行中 |
 
@@ -36,8 +36,9 @@
 | P4 交互与导入 | 评论、点赞、搜索、Markdown 导入、封面/头像上传 | ✅ 完成（冒烟验证通过） |
 | P5 收尾 | 响应式完善、空态/错误态、无障碍、README、Linux 部署、全量验收 | ✅ 完成 |
 | P6 后续规划一 | 深色模式、RSS、阅读量统计、文章目录、SEO meta、上传动态服务 | ✅ 完成 |
+| P6b 后续规划二 | 多作者投稿、GitHub 登录、邮件通知、定时发布、PostgreSQL、主题系统 | ✅ 完成 |
 
-依赖关系：P1 → P2 → P3 → P4 → P5。
+依赖关系：P1 → P2 → P3 → P4 → P5；P6/P6b 为 PRD 第 14 节后续规划。
 
 ## 4. 已完成
 
@@ -135,10 +136,33 @@
 - [x] 测试：RSS feed、阅读量自增、extract_headings（+3 个测试；markdown
       测试更新标题锚点断言）。
 
+### P6b 后续规划二（PRD 第 14 节）
+
+- [x] 主题系统：light/dark/sepia/auto 四态循环切换（`data-theme` + localStorage
+      `blog-theme` + 首屏防闪烁脚本）；sepia 护眼主题 CSS 变量。
+- [x] 定时发布：`published_at` 在未来 = 定时（无新状态）；公开列表/搜索/详情
+      按 `published_at <= now` 过滤；后台列表「定时」徽标；编辑器定时时间字段
+      （datetime-local，`parse_publish_at` 解析 RFC3339 / `YYYY-MM-DDTHH:MM`）。
+- [x] 多作者投稿：用户创建/发布/编辑/删除自己的文章（`can_manage` = 管理员或
+      作者本人）；`/my/articles` 我的文章页 + 编辑器（AdminLayout 之外）；
+      后台文章列表作者列 + `author_id` 过滤；统一 `editor_data` Server Function。
+- [x] GitHub 第三方登录：`/auth/github` 授权重定向 + `/auth/github/callback`
+      回调（`infrastructure::oauth`：token 交换 + 用户资料）；`upsert_github_user`
+      按 github_id 复用用户，用户名/邮箱冲突自动去重；登录页 GitHub 入口
+      （配置 `GITHUB_CLIENT_ID/SECRET` 才显示）。
+- [x] 邮件通知：`infrastructure::mailer`（lettre 0.11，SMTP）；新评论异步通知
+      文章作者；未配置 `SMTP_HOST` 静默跳过，失败只记日志。
+- [x] PostgreSQL：`Db = AnyPool`（运行时驱动选择）；迁移目录按连接地址自动
+      选择（`migrations/` vs `migrations_pg/`，8 个 PG DDL）；日期列统一 TEXT
+      （RFC3339，`db::ts_encode/ts_decode`）；SQL 占位符统一 `$n`
+      （Any 驱动不为 PG 重写 `?`）；SQLite 保留 WAL/外键 PRAGMA。
+- [x] 测试：定时发布可见性、多作者权限矩阵、GitHub 用户 upsert 复用/去重
+      （+3 个测试，共 61 个）。
+
 ## 5. 正在进行
 
-- 无（MVP + P6 完成）。剩余：Linux 服务器部署实测、PRD 第 14 节其余项
-  （多作者投稿、第三方登录、邮件通知、定时发布、PostgreSQL 等）。
+- 无（MVP + P6/P6b 完成，PRD 第 14 节全部项已实现）。
+  剩余：Linux 服务器部署实测；GitHub OAuth / SMTP 需真实凭证端到端验证。
 
 ## 5.1 P2 冒烟验证结果（2026-12-09）
 
@@ -305,7 +329,34 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 进程内缓存（每页 SSR 一次查询的问题）；登录/退出/资料/头像变更时
 `invalidate_user_cache()` 清空。
 
+### 8.13 AnyPool 与 SQL 兼容
+
+数据库访问使用 sqlx `AnyPool`（SQLite/PostgreSQL 运行时选择），代价：
+
+- Any 驱动不为 PostgreSQL 重写 `?` 占位符 → SQL 统一使用 `$n`
+  （SQLite 同样支持）；QueryBuilder 改为自建 `SqlBuilder`
+  （String + AnyArguments，手动编号占位符）。
+- Any 无 chrono 类型支持 → 日期列统一 TEXT（RFC3339 UTC），
+  `db::ts_encode/ts_decode` 编解码；字符串比较/排序对 RFC3339 保持字典序正确。
+
+### 8.14 定时发布与多作者
+
+定时发布不引入新状态：`published_at` 在未来即定时，公开查询按
+`published_at <= now` 过滤，后台显示「定时」徽标。多作者以
+`can_manage(user, author_id)`（管理员或作者本人）统一权限，
+`/my/articles` 与后台编辑器共享 `editor_data` Server Function。
+
 ## 9. 最近更新
+
+### 2026-12-09（八）
+
+P6b 后续规划第二轮（PRD 第 14 节其余全部项）。
+
+- 主题系统（四态循环 + sepia）、定时发布、多作者投稿（/my/articles）、
+  GitHub OAuth 登录、SMTP 邮件通知、PostgreSQL（AnyPool + migrations_pg）。
+- AnyPool 兼容改造：`$n` 占位符（SqlBuilder）、日期 TEXT 化（ts_encode/decode）。
+- PostgreSQL 冒烟：迁移 1-8、管理员种子、登录、发文/定时/列表/RSS/我的文章。
+- 验证：61 个测试通过；fmt/clippy/wasm check 干净；PG（postgresql@17）实测。
 
 ### 2026-12-09（七）
 
@@ -397,5 +448,5 @@ P6 后续规划第一轮（PRD 第 14 节）。
 
 ---
 
-**当前状态：MVP（P1-P5）+ P6 后续规划一完成；
-剩余 Linux 服务器部署实测与 PRD 第 14 节其余项。**
+**当前状态：MVP（P1-P5）+ P6/P6b（PRD 第 14 节全部项）完成；
+剩余 Linux 服务器部署实测与 OAuth/SMTP 真实凭证验证。**

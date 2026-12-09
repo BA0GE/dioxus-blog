@@ -78,11 +78,14 @@ dx serve
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `DATABASE_URL` | `sqlite://data/blog.db?mode=rwc` | SQLite 连接地址 |
+| `DATABASE_URL` | `sqlite://data/blog.db?mode=rwc` | 数据库连接地址（SQLite 或 PostgreSQL） |
 | `UPLOAD_DIR` | `uploads` | 上传目录（相对路径基于可执行文件解析） |
 | `ADMIN_USERNAME` | — | 初始管理员用户名（仅用户表为空时生效） |
 | `ADMIN_PASSWORD` | — | 初始管理员密码 |
 | `SESSION_COOKIE_NAME` | `blog_session` | Session Cookie 名称 |
+| `SITE_URL` | `http://localhost:8080` | 站点公开地址（RSS / og 链接） |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | — | GitHub OAuth（两者都配置时登录页显示 GitHub 登录） |
+| `SMTP_HOST` 等 | — | SMTP 邮件通知（配置 `SMTP_HOST` 后新评论邮件通知文章作者） |
 | `IP` / `PORT` | `127.0.0.1` / `8080` | 服务监听地址（dx serve / server 二进制） |
 
 ## 项目结构
@@ -188,7 +191,12 @@ cp -r uploads backup/uploads-$(date +%F)
 
 ### 支持 PostgreSQL 吗？
 
-当前 MVP 使用 SQLite。数据库访问集中在 application 层，未来可替换。
+支持。数据库访问使用 sqlx `AnyPool`（运行时选择驱动），迁移按连接地址自动
+选择 `migrations/`（SQLite）或 `migrations_pg/`（PostgreSQL）。切换方式：
+
+```bash
+DATABASE_URL=postgres://user:pass@host:5432/blog_pg cargo run --features server
+```
 
 ## 开发文档
 

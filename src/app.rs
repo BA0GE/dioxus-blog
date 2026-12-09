@@ -9,12 +9,13 @@ use crate::components::admin_layout::AdminLayout;
 use crate::components::layout::AppShell;
 use crate::pages::admin::{
     AdminArticleEdit, AdminArticleNew, AdminArticles, AdminCategories, AdminComments,
-    AdminDashboard, AdminImport, AdminTags, AdminUsers,
+    AdminDashboard, AdminImport, AdminTags, AdminUsers, MyArticleEdit, MyArticleNew,
 };
 use crate::pages::article::Article;
 use crate::pages::category::Category;
 use crate::pages::home::Home;
 use crate::pages::login::Login;
+use crate::pages::my_articles::MyArticles;
 use crate::pages::profile::Profile;
 use crate::pages::register::Register;
 use crate::pages::search::Search;
@@ -42,6 +43,15 @@ pub enum Route {
 
     #[route("/post/:id")]
     Article { id: i64 },
+
+    #[route("/my/articles?:page")]
+    MyArticles { page: Option<u32> },
+
+    #[route("/my/articles/new")]
+    MyArticleNew {},
+
+    #[route("/my/articles/:id/edit")]
+    MyArticleEdit { id: i64 },
 
     #[route("/category/:slug?:page")]
     Category { slug: String, page: Option<u32> },
@@ -92,7 +102,7 @@ pub fn App() -> Element {
         document::Link { rel: "alternate", r#type: "application/rss+xml", href: "/rss.xml", title: "Dioxus Blog RSS" }
         // 首屏前应用主题（localStorage / 系统偏好），避免闪烁。
         document::Script {
-            dangerous_inner_html: crate::components::theme::INIT_SCRIPT,
+            {crate::components::theme::INIT_SCRIPT}
         }
         Router::<Route> {}
     }

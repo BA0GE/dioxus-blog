@@ -74,6 +74,10 @@ pub struct ArticleSummaryDto {
     pub status: ArticleStatus,
     pub published_at: Option<DateTime<Utc>>,
     pub updated_at: DateTime<Utc>,
+    /// 已发布但发布时间在未来（定时发布，尚未公开可见）。
+    pub scheduled: bool,
+    /// 作者昵称。
+    pub author_name: String,
 }
 
 /// 文章详情（含渲染后的安全 HTML）。
@@ -193,6 +197,8 @@ pub struct ArticleEditDto {
     pub category_id: Option<i64>,
     pub tag_names: Vec<String>,
     pub status: ArticleStatus,
+    /// 当前发布/定时时间（编辑器回显）。
+    pub published_at: Option<DateTime<Utc>>,
 }
 
 /// 保存文章输入。
@@ -206,6 +212,8 @@ pub struct SaveArticleInput {
     pub category_id: Option<i64>,
     pub tag_names: Vec<String>,
     pub status: ArticleStatus,
+    /// 发布/定时发布时间（None = 立即或保持原时间）。
+    pub publish_at: Option<DateTime<Utc>>,
     pub author_id: i64,
 }
 
@@ -227,6 +235,8 @@ pub struct SaveArticleForm {
     pub category_id: Option<i64>,
     pub tag_names: Vec<String>,
     pub published: bool,
+    /// 定时发布时间（RFC3339 或 `YYYY-MM-DDTHH:MM`；None = 立即/保持）。
+    pub publish_at: Option<String>,
 }
 
 /// Markdown 导入结果摘要。

@@ -4,29 +4,43 @@ use dioxus::prelude::*;
 use dioxus_logger::tracing;
 
 use crate::api::{
-    admin_editor_data, admin_save_article, admin_upload_image, friendly_message, render_preview,
-    suspend_value,
+    admin_save_article, admin_upload_image, editor_data, friendly_message, my_save_article,
+    render_preview, suspend_value,
 };
 use crate::app::Route;
 use crate::domain::article::{ArticleEditDto, EditorDataDto, SaveArticleForm};
 use crate::domain::taxonomy::TermDto;
 
-/// 新建文章页。
+/// 新建文章页（管理后台）。
 #[component]
 pub fn AdminArticleNew() -> Element {
-    rsx! { EditorFormShell { article_id: None } }
+    rsx! { EditorFormShell { article_id: None, mine: false } }
 }
 
-/// 编辑文章页。
+/// 编辑文章页（管理后台）。
 #[component]
 pub fn AdminArticleEdit(id: i64) -> Element {
-    rsx! { EditorFormShell { article_id: Some(id) } }
+    rsx! { EditorFormShell { article_id: Some(id), mine: false } }
+}
+
+/// 新建文章页（个人投稿）。
+#[component]
+pub fn MyArticleNew() -> Element {
+    rsx! { EditorFormShell { article_id: None, mine: true } }
+}
+
+/// 编辑文章页（个人投稿）。
+#[component]
+pub fn MyArticleEdit(id: i64) -> Element {
+    rsx! { EditorFormShell { article_id: Some(id), mine: true } }
 }
 
 /// 外层：拉取编辑器数据并挂起；内层：表单（数据就绪后初始化）。
+///
+/// `mine` = true 时为用户投稿入口（个人文章），false 为管理后台入口。
 #[component]
-fn EditorFormShell(article_id: Option<i64>) -> Element {
-    let data_resource = use_server_future(move || admin_editor_data(article_id))?;
+pub fn EditorFormShell(article_id: Option<i64>, mine: bool) -> Element {
+    let data_resource = use_server_future(move || editor_data(article_id, mine))?;
     let data: EditorDataDto = suspend_value(&data_resource)?;
 
     if let Some(article) = &data.article {
@@ -36,12 +50,12 @@ fn EditorFormShell(article_id: Option<i64>) -> Element {
         }
     }
 
-    rsx! { EditorForm { data } }
+    rsx! { EditorForm { data, mine } }
 }
 
 /// 文章编辑表单。
 #[component]
-fn EditorForm(data: EditorDataDto) -> Element {
+fn EditorForm(data: EditorDataDto, mine: bool) -> Element {
     let navigator = use_navigator();
 
     let article: Option<ArticleEditDto> = data.article;
@@ -73,6 +87,17 @@ fn EditorForm(data: EditorDataDto) -> Element {
         .as_ref()
         .and_then(|a| a.cover_path.clone())
         .unwrap_or_default();
+    // datetime-local 的值格式（UTC 展示）。
+    let initial_publish = article
+        .as_ref()
+        .and_then(|a| {
+            a.status.is_published().then(|| {
+                a.published_at
+                    .map(|at| at.format("%Y-%m-%dT%H:%M").to_string())
+            })
+        })
+        .flatten()
+        .unwrap_or_default();
     let is_edit = article.is_some();
     let article_id = article.as_ref().and_then(|a| a.id);
     let was_published = article
@@ -86,6 +111,7 @@ fn EditorForm(data: EditorDataDto) -> Element {
     let mut category_value = use_signal(move || initial_category);
     let mut tag_names = use_signal(move || initial_tags);
     let mut cover_value = use_signal(move || initial_cover);
+    let mut publish_at = use_signal(move || initial_publish);
     let mut publish = use_signal(move || was_published);
     let mut busy = use_signal(|| false);
     let mut error: Signal<Option<String>> = use_signal(|| None);
@@ -120,7 +146,9 @@ fn EditorForm(data: EditorDataDto) -> Element {
                     let category_value = category_value();
                     let tag_names = tag_names();
                     let cover_value = cover_value();
+                    let publish_at = publish_at();
                     let publish = publish();
+                    let mine = mine;
                     let navigator = navigator;
                     async move {
                         busy.set(true);
@@ -146,14 +174,27 @@ fn EditorForm(data: EditorDataDto) -> Element {
                             category_id,
                             tag_names: tags,
                             published: publish,
+                            publish_at: if publish_at.is_empty() {
+                                None
+                            } else {
+                                Some(publish_at)
+                            },
                         };
-                        match admin_save_article(form).await
-                        {
+                        let saved = if mine {
+                            my_save_article(form).await
+                        } else {
+                            admin_save_article(form).await
+                        };
+                        match saved {
                             Ok(_) => {
-                                navigator.push(Route::AdminArticles {
-                                    page: None,
-                                    status: None,
-                                });
+                                if mine {
+                                    navigator.push(Route::MyArticles { page: None });
+                                } else {
+                                    navigator.push(Route::AdminArticles {
+                                        page: None,
+                                        status: None,
+                                    });
+                                }
                             }
                             Err(err) => error.set(Some(friendly_message(&err))),
                         }
@@ -255,6 +296,18 @@ fn EditorForm(data: EditorDataDto) -> Element {
                                 "移除封面"
                             }
                         }
+                    }
+                }
+                div { class: "form-field",
+                    label { for: "editor-publish-at", "发布 / 定时时间" }
+                    input {
+                        id: "editor-publish-at",
+                        r#type: "datetime-local",
+                        value: publish_at,
+                        oninput: move |evt| publish_at.set(evt.value()),
+                    }
+                    span { class: "form-hint",
+                        "留空 = 立即发布；未来时间 = 定时发布（到点自动公开）"
                     }
                 }
                 div { class: "form-field",

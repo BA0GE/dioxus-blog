@@ -26,6 +26,14 @@ fn main() {
                 "/uploads/{key}",
                 axum::routing::get(dioxus_blog::infrastructure::storage::upload_route_handler),
             )
+            .route(
+                "/auth/github",
+                axum::routing::get(dioxus_blog::api::github_login),
+            )
+            .route(
+                "/auth/github/callback",
+                axum::routing::get(dioxus_blog::api::github_callback),
+            )
             .serve_dioxus_application(ServeConfig::default(), dioxus_blog::app::App))
     });
 }

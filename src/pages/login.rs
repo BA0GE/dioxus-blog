@@ -2,7 +2,7 @@
 
 use dioxus::prelude::*;
 
-use crate::api::{friendly_message, login_user};
+use crate::api::{friendly_message, login_user, oauth_enabled, suspend_value};
 use crate::app::Route;
 use crate::components::session::bump_session_version;
 
@@ -14,6 +14,18 @@ pub fn Login() -> Element {
     let mut password = use_signal(String::new);
     let mut error: Signal<Option<String>> = use_signal(|| None);
     let mut busy = use_signal(|| false);
+
+    // GitHub OAuth 入口（配置了凭证才显示）。
+    let oauth_resource = use_server_future(oauth_enabled)?;
+    let oauth_on: bool = suspend_value(&oauth_resource)?;
+    let oauth_block: Element = if oauth_on {
+        rsx! {
+            div { class: "auth-divider", "或" }
+            a { class: "btn oauth-github", href: "/auth/github", "GitHub 登录" }
+        }
+    } else {
+        rsx! {}
+    };
 
     let error_block: Element = match error() {
         Some(message) => rsx! { p { class: "form-error", role: "alert", "{message}" } },
@@ -68,6 +80,7 @@ pub fn Login() -> Element {
                     if busy() { "登录中…" } else { "登录" }
                 }
             }
+            {oauth_block}
             p { class: "auth-switch",
                 "还没有账号？ "
                 Link { to: Route::Register {}, "立即注册" }

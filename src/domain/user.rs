@@ -62,6 +62,8 @@ pub struct User {
     pub avatar_path: Option<String>,
     pub role: Role,
     pub created_at: DateTime<Utc>,
+    /// GitHub OAuth 身份 ID。
+    pub github_id: Option<String>,
 }
 
 impl User {

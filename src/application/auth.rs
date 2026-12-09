@@ -56,12 +56,12 @@ async fn create_session(pool: &db::Db, user_id: i64) -> Result<String, AppError>
     let now = Utc::now();
     let expires_at = now + chrono::Duration::seconds(auth::SESSION_TTL.as_secs() as i64);
     sqlx::query(
-        "INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+        "INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES ($1, $2, $3, $4)",
     )
     .bind(&token)
     .bind(user_id)
-    .bind(expires_at)
-    .bind(now)
+    .bind(db::ts_encode(&expires_at))
+    .bind(db::ts_encode(&now))
     .execute(pool)
     .await?;
     Ok(token)
@@ -69,7 +69,7 @@ async fn create_session(pool: &db::Db, user_id: i64) -> Result<String, AppError>
 
 /// 删除 Session 记录。
 async fn delete_session(pool: &db::Db, token: &str) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM sessions WHERE token = ?")
+    sqlx::query("DELETE FROM sessions WHERE token = $1")
         .bind(token)
         .execute(pool)
         .await?;
@@ -78,8 +78,8 @@ async fn delete_session(pool: &db::Db, token: &str) -> Result<(), AppError> {
 
 /// 清理过期 Session。
 pub async fn purge_expired_sessions(pool: &db::Db) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM sessions WHERE expires_at < ?")
-        .bind(Utc::now())
+    sqlx::query("DELETE FROM sessions WHERE expires_at < $1")
+        .bind(db::ts_encode(&Utc::now()))
         .execute(pool)
         .await?;
     Ok(())
@@ -88,9 +88,9 @@ pub async fn purge_expired_sessions(pool: &db::Db) -> Result<(), AppError> {
 /// Token 对应的用户（过期或不存在返回 None）。
 pub async fn user_from_token(pool: &db::Db, token: &str) -> Result<Option<User>, AppError> {
     let row: Option<(i64,)> =
-        sqlx::query_as("SELECT user_id FROM sessions WHERE token = ? AND expires_at > ?")
+        sqlx::query_as("SELECT user_id FROM sessions WHERE token = $1 AND expires_at > $2")
             .bind(token)
-            .bind(Utc::now())
+            .bind(db::ts_encode(&Utc::now()))
             .fetch_optional(pool)
             .await?;
     match row {
@@ -187,6 +187,14 @@ pub async fn logout(pool: &db::Db) -> Result<(), AppError> {
     }
     invalidate_user_cache();
     set_cookie(auth::expired_cookie(&config::current().session_cookie_name));
+    Ok(())
+}
+
+/// 为用户创建 Session 并写入 Cookie（OAuth 回调复用）。
+pub async fn start_session(pool: &db::Db, user_id: i64) -> Result<(), AppError> {
+    let token = create_session(pool, user_id).await?;
+    set_cookie(session_cookie_header(&token));
+    invalidate_user_cache();
     Ok(())
 }
 

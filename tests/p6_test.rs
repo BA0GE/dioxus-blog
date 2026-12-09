@@ -34,6 +34,7 @@ async fn save(pool: &db::Db, author_id: i64, title: &str, status: ArticleStatus)
             cover_path: None,
             category_id: None,
             tag_names: vec![],
+            publish_at: None,
             status,
             author_id,
         },

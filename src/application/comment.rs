@@ -1,6 +1,6 @@
 //! 评论数据访问与用例。
 
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use sqlx::FromRow;
 
 use crate::domain::comment::{
@@ -16,19 +16,17 @@ struct CommentRow {
     article_id: i64,
     user_id: i64,
     content: String,
-    created_at: DateTime<Utc>,
+    created_at: String,
 }
 
-impl From<CommentRow> for Comment {
-    fn from(row: CommentRow) -> Self {
-        Self {
-            id: row.id,
-            article_id: row.article_id,
-            user_id: row.user_id,
-            content: row.content,
-            created_at: row.created_at,
-        }
-    }
+fn comment_from_row(row: CommentRow) -> Result<Comment, AppError> {
+    Ok(Comment {
+        id: row.id,
+        article_id: row.article_id,
+        user_id: row.user_id,
+        content: row.content,
+        created_at: db::ts_decode(&row.created_at)?,
+    })
 }
 
 #[derive(Clone, Debug, FromRow)]
@@ -37,7 +35,7 @@ struct CommentWithAuthorRow {
     article_id: i64,
     user_id: i64,
     content: String,
-    created_at: DateTime<Utc>,
+    created_at: String,
     author_name: String,
     author_username: String,
 }
@@ -53,28 +51,27 @@ pub async fn list_for_article(
                 u.display_name AS author_name, u.username AS author_username
          FROM comments c
          JOIN users u ON c.user_id = u.id
-         WHERE c.article_id = ?
+         WHERE c.article_id = $1
          ORDER BY c.created_at ASC, c.id ASC",
     )
     .bind(article_id)
     .fetch_all(pool)
     .await?;
 
-    Ok(rows
-        .into_iter()
-        .map(|row| {
+    rows.into_iter()
+        .map(|row| -> Result<CommentDto, AppError> {
             let can_delete = viewer.map(|v| v.id == row.user_id || v.is_admin()) == Some(true);
-            CommentDto {
+            Ok(CommentDto {
                 id: row.id,
                 article_id: row.article_id,
                 author_name: row.author_name,
                 author_username: row.author_username,
                 content: row.content,
-                created_at: row.created_at,
+                created_at: db::ts_decode(&row.created_at)?,
                 can_delete,
-            }
+            })
         })
-        .collect())
+        .collect()
 }
 
 /// 发表评论（文章必须存在）。
@@ -86,7 +83,7 @@ pub async fn add(
 ) -> Result<CommentDto, AppError> {
     let content = validate_content(content)?;
 
-    let article_exists: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM articles WHERE id = ?")
+    let article_exists: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM articles WHERE id = $1")
         .bind(article_id)
         .fetch_one(pool)
         .await?;
@@ -97,18 +94,18 @@ pub async fn add(
     let now = Utc::now();
     let row: CommentRow = sqlx::query_as(
         "INSERT INTO comments (article_id, user_id, content, created_at)
-         VALUES (?, ?, ?, ?)
+         VALUES ($1, $2, $3, $4)
          RETURNING id, article_id, user_id, content, created_at",
     )
     .bind(article_id)
     .bind(user.id)
     .bind(&content)
-    .bind(now)
+    .bind(db::ts_encode(&now))
     .fetch_one(pool)
     .await?;
 
-    let comment: Comment = row.into();
-    Ok(CommentDto {
+    let comment = comment_from_row(row)?;
+    let dto = CommentDto {
         id: comment.id,
         article_id: comment.article_id,
         author_name: user.display_name.clone(),
@@ -116,27 +113,57 @@ pub async fn add(
         content: comment.content,
         created_at: comment.created_at,
         can_delete: true,
-    })
+    };
+
+    // 邮件通知文章作者（SMTP 未配置时静默跳过；失败只记日志）。
+    let author_row: Option<(String, String, String, i64)> = sqlx::query_as(
+        "SELECT u.email, u.display_name, a.title, a.author_id
+         FROM articles a
+         JOIN users u ON a.author_id = u.id
+         WHERE a.id = $1",
+    )
+    .bind(article_id)
+    .fetch_optional(pool)
+    .await?;
+    if let Some((author_email, author_name, article_title, author_id)) = author_row {
+        if author_id != user.id {
+            let subject = format!("《{article_title}》有新评论");
+            let body = format!(
+                "{author_name}，{} 评论了你的文章《{article_title}》：\n\n{}\n",
+                user.display_name, content
+            );
+            tokio::spawn(async move {
+                if let Err(err) =
+                    crate::infrastructure::mailer::send(&author_email, &subject, &body).await
+                {
+                    dioxus_logger::tracing::warn!("comment mail failed: {err}");
+                }
+            });
+        }
+    }
+
+    Ok(dto)
 }
 
 /// 删除评论：本人或管理员。
 pub async fn delete(pool: &db::Db, comment_id: i64, viewer: &User) -> Result<(), AppError> {
     let row = sqlx::query_as::<_, CommentRow>(
-        "SELECT id, article_id, user_id, content, created_at FROM comments WHERE id = ?",
+        "SELECT id, article_id, user_id, content, created_at FROM comments WHERE id = $1",
     )
     .bind(comment_id)
     .fetch_optional(pool)
     .await?;
 
     let comment: Comment = row
-        .map(|row: CommentRow| Comment::from(row))
+        .map(comment_from_row)
+        .transpose()?
         .ok_or(AppError::NotFound("评论".to_string()))?;
 
     if comment.user_id != viewer.id && !viewer.is_admin() {
         return Err(AppError::Forbidden);
     }
 
-    sqlx::query("DELETE FROM comments WHERE id = ?")
+    sqlx::query("DELETE FROM comments WHERE id = $1")
         .bind(comment_id)
         .execute(pool)
         .await?;
@@ -145,7 +172,7 @@ pub async fn delete(pool: &db::Db, comment_id: i64, viewer: &User) -> Result<(),
 
 /// 文章评论数。
 pub async fn count(pool: &db::Db, article_id: i64) -> Result<i64, AppError> {
-    let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM comments WHERE article_id = ?")
+    let row: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM comments WHERE article_id = $1")
         .bind(article_id)
         .fetch_one(pool)
         .await?;
@@ -171,7 +198,7 @@ struct AdminCommentRow {
     author_name: String,
     author_username: String,
     content: String,
-    created_at: DateTime<Utc>,
+    created_at: String,
 }
 
 /// 管理后台评论列表（按时间倒序，分页）。
@@ -197,7 +224,7 @@ pub async fn admin_list(pool: &db::Db, page: u32) -> Result<CommentAdminPageDto,
          JOIN articles a ON c.article_id = a.id
          JOIN users u ON c.user_id = u.id
          ORDER BY c.created_at DESC, c.id DESC
-         LIMIT ? OFFSET ?",
+         LIMIT $1 OFFSET $2",
     )
     .bind(PAGE_SIZE)
     .bind(offset)
@@ -207,16 +234,18 @@ pub async fn admin_list(pool: &db::Db, page: u32) -> Result<CommentAdminPageDto,
     Ok(CommentAdminPageDto {
         items: rows
             .into_iter()
-            .map(|row| AdminCommentDto {
-                id: row.id,
-                article_id: row.article_id,
-                article_title: row.article_title,
-                author_name: row.author_name,
-                author_username: row.author_username,
-                content: row.content,
-                created_at: row.created_at,
+            .map(|row| -> Result<AdminCommentDto, AppError> {
+                Ok(AdminCommentDto {
+                    id: row.id,
+                    article_id: row.article_id,
+                    article_title: row.article_title,
+                    author_name: row.author_name,
+                    author_username: row.author_username,
+                    content: row.content,
+                    created_at: db::ts_decode(&row.created_at)?,
+                })
             })
-            .collect(),
+            .collect::<Result<Vec<_>, _>>()?,
         total: total.0,
         page,
         page_size,
