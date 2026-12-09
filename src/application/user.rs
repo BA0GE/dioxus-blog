@@ -22,7 +22,7 @@ pub struct UserRow {
 }
 
 impl UserRow {
-    pub fn to_user(self) -> Result<User, AppError> {
+    pub fn into_user(self) -> Result<User, AppError> {
         let role = Role::parse(&self.role).ok_or_else(|| AppError::Internal)?;
         Ok(User {
             id: self.id,
@@ -47,7 +47,7 @@ pub async fn fetch_by_id(pool: &Db, id: i64) -> Result<Option<User>, AppError> {
     .bind(id)
     .fetch_optional(pool)
     .await?;
-    row.map(UserRow::to_user).transpose()
+    row.map(UserRow::into_user).transpose()
 }
 
 /// 按用户名查询用户。
@@ -59,7 +59,7 @@ pub async fn fetch_by_username(pool: &Db, username: &str) -> Result<Option<User>
     .bind(username)
     .fetch_optional(pool)
     .await?;
-    row.map(UserRow::to_user).transpose()
+    row.map(UserRow::into_user).transpose()
 }
 
 /// 按邮箱查询用户。
@@ -71,7 +71,7 @@ pub async fn fetch_by_email(pool: &Db, email: &str) -> Result<Option<User>, AppE
     .bind(email)
     .fetch_optional(pool)
     .await?;
-    row.map(UserRow::to_user).transpose()
+    row.map(UserRow::into_user).transpose()
 }
 
 /// 按用户名或邮箱查询用户（登录用）。
@@ -84,7 +84,7 @@ pub async fn fetch_by_identifier(pool: &Db, identifier: &str) -> Result<Option<U
     .bind(identifier)
     .fetch_optional(pool)
     .await?;
-    row.map(UserRow::to_user).transpose()
+    row.map(UserRow::into_user).transpose()
 }
 
 /// 插入新用户，返回完整用户记录。

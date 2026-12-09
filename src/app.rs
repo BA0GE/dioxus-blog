@@ -5,12 +5,18 @@
 
 use dioxus::prelude::*;
 
+use crate::components::admin_layout::AdminLayout;
 use crate::components::layout::AppShell;
-use crate::pages::admin::AdminDashboard;
+use crate::pages::admin::{
+    AdminArticleEdit, AdminArticleNew, AdminArticles, AdminCategories, AdminDashboard, AdminTags,
+};
+use crate::pages::article::Article;
+use crate::pages::category::Category;
 use crate::pages::home::Home;
 use crate::pages::login::Login;
 use crate::pages::profile::Profile;
 use crate::pages::register::Register;
+use crate::pages::tag::Tag;
 
 const FAVICON: Asset = asset!("/assets/favicon.ico");
 const MAIN_CSS: Asset = asset!("/assets/styles/main.css");
@@ -20,8 +26,8 @@ const MAIN_CSS: Asset = asset!("/assets/styles/main.css");
 #[rustfmt::skip]
 pub enum Route {
     #[layout(AppShell)]
-    #[route("/")]
-    Home {},
+    #[route("/?:page")]
+    Home { page: Option<u32> },
 
     #[route("/login")]
     Login {},
@@ -32,8 +38,33 @@ pub enum Route {
     #[route("/u/:username")]
     Profile { username: String },
 
+    #[route("/post/:id")]
+    Article { id: i64 },
+
+    #[route("/category/:slug?:page")]
+    Category { slug: String, page: Option<u32> },
+
+    #[route("/tag/:slug?:page")]
+    Tag { slug: String, page: Option<u32> },
+
+    #[layout(AdminLayout)]
     #[route("/admin")]
     AdminDashboard {},
+
+    #[route("/admin/articles?:page&:status")]
+    AdminArticles { page: Option<u32>, status: Option<String> },
+
+    #[route("/admin/articles/new")]
+    AdminArticleNew {},
+
+    #[route("/admin/articles/:id/edit")]
+    AdminArticleEdit { id: i64 },
+
+    #[route("/admin/categories")]
+    AdminCategories {},
+
+    #[route("/admin/tags")]
+    AdminTags {},
 }
 
 /// 应用根组件。
@@ -47,3 +78,17 @@ pub fn App() -> Element {
         Router::<Route> {}
     }
 }
+
+/// 解码 percent-encoded 的路径段（如分类/标签 slug）。
+///
+/// dioxus-router 匹配路由时不会自动解码路径段，需要手动处理。
+/// 对已解码的值是幂等的。
+pub fn decode_path_segment(segment: &str) -> String {
+    use dioxus_router::exports::percent_encoding::percent_decode_str;
+    percent_decode_str(segment)
+        .decode_utf8()
+        .map(|decoded| decoded.into_owned())
+        .unwrap_or_else(|_| segment.to_string())
+}
+
+// rebuild trigger

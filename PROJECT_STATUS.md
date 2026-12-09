@@ -11,7 +11,7 @@
 | 目标平台 | Web |
 | 数据库 | SQLite（sqlx 0.9，WAL 模式） |
 | 部署方式 | 本地运行、Linux 服务器部署 |
-| 当前阶段 | P2 用户系统与认证（开发中） |
+| 当前阶段 | P4 交互与导入（开发中） |
 | 需求状态 | 已确认 |
 | 业务开发状态 | 进行中 |
 
@@ -32,8 +32,8 @@
 |---|---|---|
 | P1 基础架构 | 项目骨架、配置、错误、DB 连接与迁移、路由与布局、CSS 基础 | ✅ 完成 |
 | P2 用户与认证 | users/sessions、Argon2、注册/登录/退出、Cookie Session、权限校验、个人主页、管理员种子 | ✅ 完成（冒烟验证通过） |
-| P3 文章与分类标签 | 文章 CRUD、草稿/发布、Markdown 渲染与代码高亮、首页分页、文章详情、分类/标签页、后台文章管理 | ⬜ 待开始 |
-| P4 交互与导入 | 评论、点赞、搜索、Markdown 导入、封面/头像上传 | ⬜ 待开始 |
+| P3 文章与分类标签 | 文章 CRUD、草稿/发布、Markdown 渲染与代码高亮、首页分页、文章详情、分类/标签页、后台文章管理 | ✅ 完成（冒烟验证通过） |
+| P4 交互与导入 | 评论、点赞、搜索、Markdown 导入、封面/头像上传 | ⬜ 进行中 |
 | P5 收尾 | 响应式完善、空态/错误态、无障碍、README、Linux 部署、全量验收 | ⬜ 待开始 |
 
 依赖关系：P1 → P2 → P3 → P4 → P5。
@@ -70,9 +70,31 @@
 
 - [x] `infrastructure::markdown`：comrak 渲染（GFM 扩展）+ syntect 代码高亮（base16-ocean.dark 内联样式）+ ammonia 清洗（防 XSS）。
 
+### P3 文章与分类标签
+
+- [x] 迁移 0003_taxonomy（categories/tags）、0004_articles（articles/article_tags + 索引）。
+- [x] `domain::taxonomy`：Category/Tag/TermDto、名称校验、slug 生成（Unicode 保留、分隔符合并、唯一化）。
+- [x] `domain::article`：Article/状态枚举/校验/摘要派生/各视图 DTO（含分页）。
+- [x] `application::taxonomy`：分类标签 CRUD、slug 唯一化、resolve_tags（复用/创建/去重）。
+- [x] `application::article`：save（创建/更新、标签重建、发布时间保持）、列表（QueryBuilder 过滤 + 分页 + 页码钳制）、详情（渲染 HTML + 作者）、admin 列表、统计。
+- [x] Server Functions：get_listing_data、get_article_detail（草稿仅管理员可见）、admin 系列（列表/编辑器数据/保存/删除/分类标签/统计）、render_preview。
+- [x] 页面：首页/分类页/标签页（共享 ArticleListing 组件：文章卡片、分类标签导航、分页）、文章详情（Markdown 渲染 + 代码高亮）。
+- [x] 管理后台：AdminLayout（侧边导航）、仪表盘统计卡片、文章列表（状态过滤/删除确认/分页）、文章编辑器（新建/编辑、分类选择、标签输入、Markdown 预览、保存草稿/发布）、分类管理、标签管理。
+- [x] 路由 query 参数（分页 `?:page`、状态过滤 `?:page&:status`）。
+- [x] P3 样式：文章卡片、term chips、分页、文章排版（标题/代码/表格/引用）、后台布局与组件、移动端适配。
+- [x] 测试：slug 生成/校验、分类标签 CRUD 与去重、文章保存/更新/删除、分页与过滤、草稿可见性、摘要派生（+13 个测试）。
+
+### P3 冒烟验证结果（2026-12-09）
+
+- 管理员登录 → 创建分类「技术」→ 保存并发布文章（含标签 rust/dioxus）。
+- 首页显示文章卡片（标题/摘要/分类/标签/日期）✓。
+- 文章详情：Markdown 标题/加粗/代码高亮（内联样式）正确渲染 ✓。
+- 分类页（含 percent-encoded URL）与标签页过滤正确 ✓。
+- 后台：仪表盘统计、文章列表（已发布徽标）、编辑器回显文章数据、分类管理 ✓。
+
 ## 5. 正在进行
 
-- P2 冒烟验证已完成（dx serve + curl 全链路），下一步进入 P3。
+- P4 交互与导入（评论、点赞、搜索、Markdown 导入、上传）。
 
 ## 5.1 P2 冒烟验证结果（2026-12-09）
 
@@ -88,16 +110,16 @@
 
 ## 6. 待办事项
 
-### P3：文章与分类标签
+### P3：文章与分类标签（已完成）
 
-- [ ] categories/tags/article_tags/articles 迁移。
-- [ ] 文章领域模型与校验（标题/摘要/状态/Slug）。
-- [ ] 文章 CRUD + 发布/草稿（服务端权限校验）。
-- [ ] 首页文章列表 + 分页（仅已发布、时间倒序）。
-- [ ] 文章详情页（Markdown 渲染、代码高亮、分类标签、分享 URL）。
-- [ ] 分类页/标签页。
-- [ ] 后台文章管理（列表/新建/编辑/删除确认）。
-- [ ] Markdown 编辑器 + 实时预览。
+- [x] categories/tags/article_tags/articles 迁移。
+- [x] 文章领域模型与校验（标题/摘要/状态）。
+- [x] 文章 CRUD + 发布/草稿（服务端权限校验）。
+- [x] 首页文章列表 + 分页（仅已发布、时间倒序）。
+- [x] 文章详情页（Markdown 渲染、代码高亮、分类标签、分享 URL）。
+- [x] 分类页/标签页。
+- [x] 后台文章管理（列表/新建/编辑/删除确认）。
+- [x] Markdown 编辑器 + 预览。
 
 ### P4：交互与导入
 
@@ -121,8 +143,13 @@
 1. 导航栏用户信息在每个页面 SSR 时都会查询一次（MVP 可接受，后续可加缓存）。
 2. 服务端函数错误在 UI 上统一显示为 `message` 字段，无重试机制。
 3. `dx` 命令在本机被 homebrew 的 deno dx 遮蔽，需使用 `~/.cargo/bin/dx`。
-4. ~~dioxus-cli 0.7.11 + dioxus 0.7.10 版本不匹配警告~~：已安装 dioxus-cli 0.7.10 对齐
+4. ~~dioxus-cli 版本不匹配~~：已安装 dioxus-cli 0.7.10 对齐
    （需要 `OPENSSL_DIR=/opt/homebrew/opt/openssl` 才能构建）。
+5. dioxus-router 不解码 percent-encoded 路径段，分类/标签页已用
+   `decode_path_segment` 手动解码。
+6. 带 query 的路由（如分类页 `page=None`）生成的链接带尾部 `?`（外观问题，不影响功能）。
+7. `dx serve` 的热重载在部分情况下不触发服务端重建，需要重启
+   `dx serve`（开发体验问题，不影响产物）。
 
 ## 8. 技术决策
 
@@ -156,10 +183,26 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 
 ### 8.7 数据加载
 
-页面数据使用 `use_server_future`（SSR 期间执行并水合）；
+页面数据使用 `use_server_future`（SSR 期间挂起等待并水合）；
 登录态通过全局 SESSION_VERSION 信号驱动刷新。
 
+### 8.8 路由
+
+分页使用 query 参数（`?:page`），状态过滤使用 `?:page&:status`；
+文章 URL 使用 `/post/:id`（避免 slug 唯一性维护）；
+分类/标签 slug 支持 Unicode，percent-encoded 路径段手动解码。
+
 ## 9. 最近更新
+
+### 2026-12-09（三）
+
+完成 P3 文章与分类标签。
+
+- 文章/分类/标签领域模型、应用服务与 Server Functions。
+- 首页/分类/标签列表页（分页、过滤、term 导航）、文章详情页（Markdown + 高亮）。
+- 管理后台完整布局：仪表盘统计、文章管理、编辑器（含预览）、分类/标签管理。
+- 验证：43 个测试通过；fmt/clippy（含 server 特性）/wasm check 干净；
+  dx serve 冒烟验证全部页面与流程。
 
 ### 2026-12-09（二）
 
@@ -199,4 +242,4 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 
 ---
 
-**当前状态：P1/P2 完成并通过冒烟验证，下一步 P3（文章与分类标签）。**
+**当前状态：P1/P2/P3 完成并通过冒烟验证，P4（交互与导入）进行中。**

@@ -1,0 +1,250 @@
+//! 管理后台：文章编辑器（新建 / 编辑）。
+
+use dioxus::prelude::*;
+use dioxus_logger::tracing;
+
+use crate::api::{
+    admin_editor_data, admin_save_article, friendly_message, render_preview, suspend_value,
+};
+use crate::app::Route;
+use crate::domain::article::{ArticleEditDto, EditorDataDto};
+use crate::domain::taxonomy::TermDto;
+
+/// 新建文章页。
+#[component]
+pub fn AdminArticleNew() -> Element {
+    rsx! { EditorFormShell { article_id: None } }
+}
+
+/// 编辑文章页。
+#[component]
+pub fn AdminArticleEdit(id: i64) -> Element {
+    rsx! { EditorFormShell { article_id: Some(id) } }
+}
+
+/// 外层：拉取编辑器数据并挂起；内层：表单（数据就绪后初始化）。
+#[component]
+fn EditorFormShell(article_id: Option<i64>) -> Element {
+    let data_resource = use_server_future(move || admin_editor_data(article_id))?;
+    let data: EditorDataDto = suspend_value(&data_resource)?;
+
+    if let Some(article) = &data.article {
+        if article.id.is_none() {
+            // 理论上不会发生：get_for_edit 返回的文章总是带 id。
+            tracing::warn!("editor article without id");
+        }
+    }
+
+    rsx! { EditorForm { data } }
+}
+
+/// 文章编辑表单。
+#[component]
+fn EditorForm(data: EditorDataDto) -> Element {
+    let navigator = use_navigator();
+
+    let article: Option<ArticleEditDto> = data.article;
+    let categories: Vec<TermDto> = data.categories;
+
+    // 先提取初始值，避免每个信号闭包各自捕获 article。
+    let initial_title = article
+        .as_ref()
+        .map(|a| a.title.clone())
+        .unwrap_or_default();
+    let initial_summary = article
+        .as_ref()
+        .map(|a| a.summary.clone())
+        .unwrap_or_default();
+    let initial_content = article
+        .as_ref()
+        .map(|a| a.content_md.clone())
+        .unwrap_or_default();
+    let initial_category = article
+        .as_ref()
+        .and_then(|a| a.category_id)
+        .map(|id| id.to_string())
+        .unwrap_or_default();
+    let initial_tags = article
+        .as_ref()
+        .map(|a| a.tag_names.join(", "))
+        .unwrap_or_default();
+    let is_edit = article.is_some();
+    let article_id = article.as_ref().and_then(|a| a.id);
+    let was_published = article
+        .as_ref()
+        .map(|a| a.status.is_published())
+        .unwrap_or(false);
+
+    let mut title = use_signal(move || initial_title);
+    let mut summary = use_signal(move || initial_summary);
+    let mut content_md = use_signal(move || initial_content);
+    let mut category_value = use_signal(move || initial_category);
+    let mut tag_names = use_signal(move || initial_tags);
+    let mut publish = use_signal(move || was_published);
+    let mut busy = use_signal(|| false);
+    let mut error: Signal<Option<String>> = use_signal(|| None);
+    let mut preview_html: Signal<Option<String>> = use_signal(|| None);
+    let mut show_preview = use_signal(|| false);
+
+    let status_block: Element = match error() {
+        Some(message) => rsx! { p { class: "form-error", role: "alert", "{message}" } },
+        None => rsx! {},
+    };
+
+    let preview_block: Element = match (show_preview(), preview_html()) {
+        (true, Some(html)) => rsx! {
+            div { class: "editor-preview",
+                h2 { "预览" }
+                div { class: "article-content", dangerous_inner_html: html }
+            }
+        },
+        _ => rsx! {},
+    };
+
+    rsx! {
+        section { class: "admin-editor",
+            h1 { if is_edit { "编辑文章" } else { "新建文章" } }
+            {status_block}
+            form {
+                onsubmit: move |evt| {
+                    evt.prevent_default();
+                    let title = title();
+                    let summary = summary();
+                    let content_md = content_md();
+                    let category_value = category_value();
+                    let tag_names = tag_names();
+                    let publish = publish();
+                    let navigator = navigator;
+                    async move {
+                        busy.set(true);
+                        error.set(None);
+                        let category_id = category_value.parse::<i64>().ok();
+                        let tags: Vec<String> = tag_names
+                            .split([',', '，'])
+                            .map(str::trim)
+                            .filter(|t| !t.is_empty())
+                            .map(str::to_string)
+                            .collect();
+                        match admin_save_article(
+                            article_id,
+                            title,
+                            summary,
+                            content_md,
+                            category_id,
+                            tags,
+                            publish,
+                        )
+                        .await
+                        {
+                            Ok(_) => {
+                                navigator.push(Route::AdminArticles {
+                                    page: None,
+                                    status: None,
+                                });
+                            }
+                            Err(err) => error.set(Some(friendly_message(&err))),
+                        }
+                        busy.set(false);
+                    }
+                },
+                div { class: "form-field",
+                    label { for: "editor-title", "标题" }
+                    input {
+                        id: "editor-title",
+                        value: title,
+                        oninput: move |evt| title.set(evt.value()),
+                        maxlength: 100,
+                        required: true,
+                    }
+                }
+                div { class: "form-field",
+                    label { for: "editor-summary", "摘要" }
+                    textarea {
+                        id: "editor-summary",
+                        value: summary,
+                        oninput: move |evt| summary.set(evt.value()),
+                        rows: 2,
+                        maxlength: 200,
+                        placeholder: "留空时自动从正文派生"
+                    }
+                }
+                div { class: "editor-meta-row",
+                    div { class: "form-field",
+                        label { for: "editor-category", "分类" }
+                        select {
+                            id: "editor-category",
+                            value: category_value,
+                            onchange: move |evt| category_value.set(evt.value()),
+                            option {
+                                value: "",
+                                selected: category_value().is_empty(),
+                                "未分类"
+                            }
+                            for category in categories.iter() {
+                                option {
+                                    value: "{category.id}",
+                                    selected: category_value() == category.id.to_string(),
+                                    "{category.name}"
+                                }
+                            }
+                        }
+                    }
+                    div { class: "form-field",
+                        label { for: "editor-tags", "标签" }
+                        input {
+                            id: "editor-tags",
+                            value: tag_names,
+                            oninput: move |evt| tag_names.set(evt.value()),
+                            placeholder: "多个标签用逗号分隔"
+                        }
+                        span { class: "form-hint", "不存在的标签会自动创建" }
+                    }
+                }
+                div { class: "form-field",
+                    label { for: "editor-content", "正文（Markdown）" }
+                    textarea {
+                        id: "editor-content",
+                        value: content_md,
+                        oninput: move |evt| content_md.set(evt.value()),
+                        rows: 18,
+                        required: true,
+                        class: "editor-textarea",
+                    }
+                }
+                div { class: "editor-actions",
+                    button {
+                        class: "btn",
+                        r#type: "button",
+                        onclick: {
+                            move |_| async move {
+                                match render_preview(content_md()).await {
+                                    Ok(html) => {
+                                        preview_html.set(Some(html));
+                                        show_preview.set(true);
+                                    }
+                                    Err(err) => error.set(Some(friendly_message(&err))),
+                                }
+                            }
+                        },
+                        "预览"
+                    }
+                    button {
+                        class: "btn",
+                        r#type: "button",
+                        onclick: move |_| show_preview.set(false),
+                        "隐藏预览"
+                    }
+                    button { class: "btn", type: "submit", disabled: busy,
+                        onclick: move |_| publish.set(false),
+                        "保存草稿"
+                    }
+                    button { class: "btn btn-primary", type: "submit", disabled: busy,
+                        onclick: move |_| publish.set(true),
+                        if busy() { "保存中…" } else if is_edit && was_published { "保存并发布" } else { "发布" }
+                    }
+                }
+            }
+            {preview_block}
+        }
+    }
+}

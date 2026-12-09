@@ -24,7 +24,7 @@ pub fn AppShell() -> Element {
             tracing::warn!("logout failed: {err}");
         }
         bump_session_version();
-        navigator.push(Route::Home {});
+        navigator.push(Route::Home { page: None });
     };
 
     // None = 加载中；Some(None) = 未登录；Some(Some(dto)) = 已登录。
@@ -57,9 +57,9 @@ pub fn AppShell() -> Element {
         div { id: "app-shell",
             header { id: "site-header",
                 nav { class: "header-inner", "aria-label": "主导航",
-                    Link { to: Route::Home {}, class: "brand", "Dioxus Blog" }
+                    Link { to: Route::Home { page: None }, class: "brand", "Dioxus Blog" }
                     div { class: "header-actions",
-                        Link { to: Route::Home {}, class: "nav-link", "首页" }
+                        Link { to: Route::Home { page: None }, class: "nav-link", "首页" }
                         {nav_right}
                     }
                 }

@@ -44,7 +44,7 @@ pub fn Register() -> Element {
                         match register_user(username, email, password).await {
                             Ok(_) => {
                                 bump_session_version();
-                                navigator.push(Route::Home {});
+                                navigator.push(Route::Home { page: None });
                             }
                             Err(err) => error.set(Some(friendly_message(&err))),
                         }
