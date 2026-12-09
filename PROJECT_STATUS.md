@@ -11,7 +11,7 @@
 | 目标平台 | Web |
 | 数据库 | SQLite / PostgreSQL（sqlx 0.9 AnyPool，SQLite WAL 模式） |
 | 部署方式 | 本地运行、Linux 服务器部署 |
-| 当前阶段 | MVP + P6（两轮）完成，待 Linux 服务器部署实测 |
+| 当前阶段 | MVP + P6（两轮）+ Linux 部署实测完成 |
 | 需求状态 | 已确认 |
 | 业务开发状态 | 进行中 |
 
@@ -257,7 +257,10 @@
 8. ~~release 模式下新上传文件需重启才可见~~：已修复 —— 上传改由自定义
    axum 路由 `/uploads/{key}` 逐请求读盘提供（同时修复 public/uploads
    与自定义路由的嵌套冲突：上传目录移到 `uploads/`）。
-9. Linux 部署流程已在 release 产物上验证（macOS），服务器实测待进行。
+9. ~~Linux 部署流程已在 release 产物上验证（macOS），服务器实测待进行~~：
+   已实测 —— Fedora 45（home）`dx build --release` 产物运行于
+   `~/dioxus-blog-run`（SQLite + 独立部署目录），首页/登录/发文/RSS/
+   静态资源（wasm/css/favicon 哈希资源）全部 200，无错误日志。
 10. ~~客户端路由参数变化时列表/详情数据不刷新~~（搜索 bug 根因）：已修复 ——
     `use_server_future` 只对信号响应且 key 仅在列表 diff 生效，
     列表/详情页改为「单元素列表 + key」包裹，参数变化时重挂载重新拉取。
@@ -347,6 +350,23 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 `/my/articles` 与后台编辑器共享 `editor_data` Server Function。
 
 ## 9. 最近更新
+
+### 2026-12-09（九）
+
+Linux 服务器部署实测（ssh home，Fedora 45 x86_64）。
+
+- 部署方式：本机 `dx build --release` 交叉验证 + home 上 `dx build --release`
+  完整构建（wasm 客户端 + server 二进制），运行目录 `~/dioxus-blog-run`
+  （server + public/ + data/ + uploads/ + .env，SQLite 绝对路径）。
+- 修复：迁移目录相对 CWD 解析在部署目录失效 → 回退编译期
+  `CARGO_MANIFEST_DIR`（已提交）。
+- 发现：`asset!` 哈希资源（favicon/css）由 dx 构建期注入，纯
+  `cargo build` 得到占位符 → 部署必须用 `dx build` 产物。
+- 冒烟：首页/登录/发文/RSS/admin 全 200；wasm/js/css/favicon 哈希资源
+  200 且 SSR head 链接正确；0 错误日志。
+- 环境备注：home 无 openssl 头文件（dx 源码构建不可行，用 release
+  二进制）；wasm-bindgen-cli 需预装；ssh 断连会杀掉远端构建
+  （需 setsid/nohup 脱离会话）。
 
 ### 2026-12-09（八）
 
@@ -448,5 +468,5 @@ P6 后续规划第一轮（PRD 第 14 节）。
 
 ---
 
-**当前状态：MVP（P1-P5）+ P6/P6b（PRD 第 14 节全部项）完成；
-剩余 Linux 服务器部署实测与 OAuth/SMTP 真实凭证验证。**
+**当前状态：MVP（P1-P5）+ P6/P6b（PRD 第 14 节全部项）+ Linux 部署实测完成；
+剩余 OAuth/SMTP 真实凭证端到端验证。**
