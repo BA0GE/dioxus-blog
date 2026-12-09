@@ -121,8 +121,8 @@
 1. 导航栏用户信息在每个页面 SSR 时都会查询一次（MVP 可接受，后续可加缓存）。
 2. 服务端函数错误在 UI 上统一显示为 `message` 字段，无重试机制。
 3. `dx` 命令在本机被 homebrew 的 deno dx 遮蔽，需使用 `~/.cargo/bin/dx`。
-4. 初次环境为 dioxus-cli 0.7.11 + dioxus 0.7.10（CLI 报版本不匹配警告但工作正常）；
-   已安装 dioxus-cli 0.7.10 对齐（如完成）。
+4. ~~dioxus-cli 0.7.11 + dioxus 0.7.10 版本不匹配警告~~：已安装 dioxus-cli 0.7.10 对齐
+   （需要 `OPENSSL_DIR=/opt/homebrew/opt/openssl` 才能构建）。
 
 ## 8. 技术决策
 
