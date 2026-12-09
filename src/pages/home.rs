@@ -8,11 +8,16 @@ use crate::pages::listing::ArticleListing;
 #[component]
 pub fn Home(page: Option<u32>) -> Element {
     rsx! {
-        ArticleListing {
-            page,
-            category: None,
-            tag: None,
-            heading_slug: None,
+        // 单元素列表包裹：key 变化时重挂载列表
+        // （use_server_future 只对信号响应，且 key 仅在列表 diff 中生效）。
+        for _ in 0..1 {
+            ArticleListing {
+                key: "{page:?}",
+                page,
+                category: None,
+                tag: None,
+                heading_slug: None,
+            }
         }
     }
 }

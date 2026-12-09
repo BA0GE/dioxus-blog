@@ -73,7 +73,7 @@ pub fn ArticleListing(
                         span { class: "term-label", "分类" }
                         for term in data.categories.clone() {
                             Link {
-                                to: Route::Category { slug: term.slug.clone(), page: None },
+                                to: Route::Category { slug: term.slug.clone(), page: None }.href(),
                                 class: "term-chip",
                                 "{term.name}"
                             }
@@ -85,7 +85,7 @@ pub fn ArticleListing(
                         span { class: "term-label", "标签" }
                         for term in data.tags.clone() {
                             Link {
-                                to: Route::Tag { slug: term.slug.clone(), page: None },
+                                to: Route::Tag { slug: term.slug.clone(), page: None }.href(),
                                 class: "term-chip",
                                 "{term.name}"
                             }

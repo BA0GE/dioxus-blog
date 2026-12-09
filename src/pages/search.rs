@@ -9,6 +9,20 @@ use crate::pages::listing::{ArticleCard, Pagination};
 /// 搜索页。
 #[component]
 pub fn Search(q: Option<String>, page: Option<u32>) -> Element {
+    // 路由参数变化时重挂载（use_server_future 只对信号响应，不会随 props 重新拉取）。
+    let key = format!("{q:?}|{page:?}");
+    rsx! {
+        // 单元素列表包裹：key 变化时重挂载
+        // （use_server_future 只对信号响应，且 key 仅在列表 diff 中生效）。
+        for _ in 0..1 {
+            SearchPage { key: "{key}", q: q.clone(), page }
+        }
+    }
+}
+
+/// 搜索结果主体。
+#[component]
+fn SearchPage(q: Option<String>, page: Option<u32>) -> Element {
     let query = q.unwrap_or_default();
     let query_for_fetch = query.clone();
 

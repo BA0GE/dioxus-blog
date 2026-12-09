@@ -10,6 +10,20 @@ use crate::domain::article::{ArticlePageDto, ArticleStatus};
 /// 文章管理列表页。
 #[component]
 pub fn AdminArticles(page: Option<u32>, status: Option<String>) -> Element {
+    // 路由参数变化时重挂载（use_server_future 只对信号响应）。
+    let key = format!("{page:?}|{status:?}");
+    rsx! {
+        // 单元素列表包裹：key 变化时重挂载
+        // （use_server_future 只对信号响应，且 key 仅在列表 diff 中生效）。
+        for _ in 0..1 {
+            AdminArticlesPage { key: "{key}", page, status: status.clone() }
+        }
+    }
+}
+
+/// 文章管理列表主体。
+#[component]
+fn AdminArticlesPage(page: Option<u32>, status: Option<String>) -> Element {
     let mut refresh = use_signal(|| 0u32);
     let mut confirm_delete: Signal<Option<i64>> = use_signal(|| None);
 
@@ -98,17 +112,17 @@ pub fn AdminArticles(page: Option<u32>, status: Option<String>) -> Element {
             }
             div { class: "filter-bar",
                 Link {
-                    to: Route::AdminArticles { page: None, status: None },
+                    to: Route::AdminArticles { page: None, status: None }.href(),
                     class: if active_status.is_none() { "filter-chip filter-chip-active" } else { "filter-chip" },
                     "全部"
                 }
                 Link {
-                    to: Route::AdminArticles { page: None, status: Some("published".to_string()) },
+                    to: Route::AdminArticles { page: None, status: Some("published".to_string()) }.href(),
                     class: if active_status == Some(ArticleStatus::Published) { "filter-chip filter-chip-active" } else { "filter-chip" },
                     "已发布"
                 }
                 Link {
-                    to: Route::AdminArticles { page: None, status: Some("draft".to_string()) },
+                    to: Route::AdminArticles { page: None, status: Some("draft".to_string()) }.href(),
                     class: if active_status == Some(ArticleStatus::Draft) { "filter-chip filter-chip-active" } else { "filter-chip" },
                     "草稿"
                 }

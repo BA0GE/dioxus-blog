@@ -12,6 +12,20 @@ use crate::domain::user::{UserDto, UserPublic};
 /// 个人主页。
 #[component]
 pub fn Profile(username: String) -> Element {
+    // 路由参数变化时重挂载（use_server_future 只对信号响应）。
+    let key = username.clone();
+    rsx! {
+        // 单元素列表包裹：key 变化时重挂载
+        // （use_server_future 只对信号响应，且 key 仅在列表 diff 中生效）。
+        for _ in 0..1 {
+            ProfilePage { key: "{key}", username: username.clone() }
+        }
+    }
+}
+
+/// 个人主页主体。
+#[component]
+fn ProfilePage(username: String) -> Element {
     // 公开资料。
     let profile = use_server_future({
         let username_for_fetch = username.clone();

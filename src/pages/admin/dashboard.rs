@@ -72,7 +72,7 @@ fn StatsPanel() -> Element {
         }
         nav { class: "quick-links", "aria-label": "快捷操作",
             Link { to: Route::AdminArticleNew {}, class: "btn btn-primary", "新建文章" }
-            Link { to: Route::AdminArticles { page: None, status: None }, class: "btn", "文章管理" }
+            Link { to: Route::AdminArticles { page: None, status: None }.href(), class: "btn", "文章管理" }
             Link { to: Route::AdminCategories {}, class: "btn", "分类管理" }
             Link { to: Route::AdminTags {}, class: "btn", "标签管理" }
             Link { to: Route::AdminImport {}, class: "btn", "Markdown 导入" }

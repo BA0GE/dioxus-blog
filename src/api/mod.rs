@@ -248,6 +248,7 @@ pub async fn update_avatar(filename: String, bytes: Vec<u8>) -> Result<UserDto, 
     )
     .await
     .map_err(sf_err)?;
+    crate::application::auth::invalidate_user_cache();
     Ok(UserDto::from(&updated))
 }
 

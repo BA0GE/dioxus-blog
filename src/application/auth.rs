@@ -4,6 +4,8 @@
 //! Cookie 使用 SameSite=Lax，作为基础 CSRF 防护。
 
 use chrono::Utc;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 use crate::application::user;
 use crate::config;
@@ -97,6 +99,28 @@ pub async fn user_from_token(pool: &db::Db, token: &str) -> Result<Option<User>,
     }
 }
 
+// ---------- 当前用户缓存 ----------
+//
+// 每个页面 SSR 都会查询当前用户；用短 TTL 缓存减少重复查询。
+// 登录/退出/资料变更时清空缓存保证一致性。
+
+static USER_CACHE: OnceLock<Mutex<HashMap<String, (UserDto, std::time::Instant)>>> =
+    OnceLock::new();
+
+/// 缓存有效期。
+const USER_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(30);
+
+fn user_cache() -> &'static Mutex<HashMap<String, (UserDto, std::time::Instant)>> {
+    USER_CACHE.get_or_init(Default::default)
+}
+
+/// 清空用户缓存（登录/退出/资料变更后调用）。
+pub fn invalidate_user_cache() {
+    if let Some(cache) = USER_CACHE.get() {
+        cache.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+}
+
 /// 注册新用户并直接登录。
 pub async fn register(
     pool: &db::Db,
@@ -129,6 +153,7 @@ pub async fn register(
 
     let token = create_session(pool, created.id).await?;
     set_cookie(session_cookie_header(&token));
+    invalidate_user_cache();
 
     Ok(UserDto::from(&created))
 }
@@ -150,6 +175,7 @@ pub async fn login(pool: &db::Db, identifier: &str, password: &str) -> Result<Us
 
     let token = create_session(pool, found.id).await?;
     set_cookie(session_cookie_header(&token));
+    invalidate_user_cache();
 
     Ok(UserDto::from(&found))
 }
@@ -159,18 +185,37 @@ pub async fn logout(pool: &db::Db) -> Result<(), AppError> {
     if let Some(token) = current_session_token() {
         delete_session(pool, &token).await?;
     }
+    invalidate_user_cache();
     set_cookie(auth::expired_cookie(&config::current().session_cookie_name));
     Ok(())
 }
 
-/// 当前登录用户（读取 Cookie）。
+/// 当前登录用户（读取 Cookie，带短 TTL 缓存）。
 pub async fn current_user(pool: &db::Db) -> Result<Option<UserDto>, AppError> {
     let Some(token) = current_session_token() else {
         return Ok(None);
     };
-    Ok(user_from_token(pool, &token)
+
+    // 命中未过期缓存直接返回。
+    {
+        let cache = user_cache().lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((dto, cached_at)) = cache.get(&token) {
+            if cached_at.elapsed() < USER_CACHE_TTL {
+                return Ok(Some(dto.clone()));
+            }
+        }
+    }
+
+    let result = user_from_token(pool, &token)
         .await?
-        .map(|u| UserDto::from(&u)))
+        .map(|u| UserDto::from(&u));
+    if let Some(dto) = &result {
+        user_cache()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(token, (dto.clone(), std::time::Instant::now()));
+    }
+    Ok(result)
 }
 
 /// 要求已登录，否则 Unauthorized。
@@ -209,6 +254,7 @@ pub async fn update_profile(
         current.avatar_path.as_deref(),
     )
     .await?;
+    invalidate_user_cache();
     Ok(UserDto::from(&updated))
 }
 

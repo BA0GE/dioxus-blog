@@ -196,19 +196,26 @@
 
 ## 7. 已知问题
 
-1. 导航栏用户信息在每个页面 SSR 时都会查询一次（MVP 可接受，后续可加缓存）。
-2. 服务端函数错误在 UI 上统一显示为 `message` 字段，无重试机制。
-3. `dx` 命令在本机被 homebrew 的 deno dx 遮蔽，需使用 `~/.cargo/bin/dx`。
+1. ~~导航栏用户信息在每个页面 SSR 时都会查询一次~~：已修复 —— `current_user`
+   使用 30 秒 TTL 缓存（token 为键），登录/退出/资料/头像变更时失效。
+2. ~~服务端函数错误无重试机制~~：已修复 —— AppShell/AdminLayout 增加
+   ErrorBoundary + 「重试」按钮（重试键重挂载子树）。
+3. `dx` 命令在本机被 homebrew 的 deno dx 遮蔽，需使用 `~/.cargo/bin/dx`
+   （环境问题，README 已注明）。
 4. ~~dioxus-cli 版本不匹配~~：已安装 dioxus-cli 0.7.10 对齐
    （需要 `OPENSSL_DIR=/opt/homebrew/opt/openssl` 才能构建）。
-5. dioxus-router 不解码 percent-encoded 路径段，分类/标签页已用
+5. ~~dioxus-router 不解码 percent-encoded 路径段~~：已用
    `decode_path_segment` 手动解码。
-6. 带 query 的路由（如分类页 `page=None`）生成的链接带尾部 `?`（外观问题，不影响功能）。
+6. ~~带 query 的路由链接带尾部 `?`/`&`~~：已修复 —— `Route::href()`
+   清理尾部分隔符，链接统一使用。
 7. `dx serve` 的热重载在部分情况下不触发服务端重建，需要重启
    `dx serve`（开发体验问题，不影响产物）。
 8. release 模式下 dioxus 静态目录在启动时枚举一次，启动后新上传的文件
    需要重启才可见（debug 模式动态服务，无此问题）。
 9. Linux 部署流程已在 release 产物上验证（macOS），服务器实测待进行。
+10. ~~客户端路由参数变化时列表/详情数据不刷新~~（搜索 bug 根因）：已修复 ——
+    `use_server_future` 只对信号响应且 key 仅在列表 diff 生效，
+    列表/详情页改为「单元素列表 + key」包裹，参数变化时重挂载重新拉取。
 
 ## 8. 技术决策
 
@@ -264,7 +271,32 @@ MVP 使用本地文件系统（UPLOAD_DIR），上传校验在 P4 实现。
 传给 Server Function（Markdown 导入传文本，图片传 `Vec<u8>`），
 不依赖 web-sys FileReader。
 
+### 8.11 路由参数变化时的数据刷新
+
+`use_server_future` 的闭包只对信号响应（捕获的普通值不触发重拉），
+且 VNode key 仅在列表 diff 中比较。列表/详情页统一用
+「单元素列表（`for _ in 0..1`）+ key」包裹内部组件：
+路由参数变化 → key 变化 → 列表 diff 重挂载 → 重新拉取数据。
+
+### 8.12 当前用户缓存
+
+`application::auth::current_user` 以 session token 为键做 30 秒 TTL
+进程内缓存（每页 SSR 一次查询的问题）；登录/退出/资料/头像变更时
+`invalidate_user_cache()` 清空。
+
 ## 9. 最近更新
+
+### 2026-12-09（六）
+
+已知问题修复 + 搜索 bug 修复。
+
+- 客户端路由参数变化时数据不刷新（搜索/分类/标签/详情/后台列表）：
+  单元素列表 + key 重挂载（8.11）。浏览器实测：搜索提交、标签切换、
+  文章详情切换均正确刷新，无控制台错误。
+- 当前用户 30s TTL 缓存 + 变更失效（问题 1）。
+- AppShell/AdminLayout ErrorBoundary + 重试（问题 2）。
+- `Route::href()` 清理链接尾部 `?`/`&`（问题 6）。
+- 验证：55 个测试通过；fmt/clippy/wasm check 干净。
 
 ### 2026-12-09（五）
 

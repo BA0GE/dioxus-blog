@@ -13,6 +13,9 @@ use crate::domain::user::UserDto;
 pub fn AppShell() -> Element {
     let navigator = use_navigator();
 
+    // 错误边界重试键：子树出错后重挂载以重试。
+    let mut retry = use_signal(|| 0u32);
+
     // 当前登录用户：SSR 期间挂起等待；会话版本变化后重新拉取。
     let current_user = use_server_future(move || {
         let _session_version = SESSION_VERSION();
@@ -57,17 +60,30 @@ pub fn AppShell() -> Element {
         div { id: "app-shell",
             header { id: "site-header",
                 nav { class: "header-inner", "aria-label": "主导航",
-                    Link { to: Route::Home { page: None }, class: "brand", "Dioxus Blog" }
+                    Link { to: Route::Home { page: None }.href(), class: "brand", "Dioxus Blog" }
                     div { class: "header-actions",
-                        Link { to: Route::Home { page: None }, class: "nav-link", "首页" }
-                        Link { to: Route::Search { q: None, page: None }, class: "nav-link", "搜索" }
+                        Link { to: Route::Home { page: None }.href(), class: "nav-link", "首页" }
+                        Link { to: Route::Search { q: None, page: None }.href(), class: "nav-link", "搜索" }
                         {nav_right}
                     }
                 }
             }
             main { id: "site-main",
                 div { class: "container",
-                    Outlet::<Route> {}
+                    ErrorBoundary {
+                        key: "{retry()}",
+                        handle_error: move |_| rsx! {
+                            div { class: "error-state", role: "alert",
+                                p { "页面加载失败，请重试。" }
+                                button {
+                                    class: "btn",
+                                    onclick: move |_| retry.with_mut(|v| *v += 1),
+                                    "重试"
+                                }
+                            }
+                        },
+                        Outlet::<Route> {}
+                    }
                 }
             }
             footer { id: "site-footer",

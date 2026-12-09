@@ -15,6 +15,20 @@ use crate::domain::user::UserDto;
 /// 文章详情页。
 #[component]
 pub fn Article(id: i64) -> Element {
+    // 路由参数变化时重挂载（use_server_future 只对信号响应）。
+    let key = format!("{id}");
+    rsx! {
+        // 单元素列表包裹：key 变化时重挂载
+        // （use_server_future 只对信号响应，且 key 仅在列表 diff 中生效）。
+        for _ in 0..1 {
+            ArticlePage { key: "{key}", id }
+        }
+    }
+}
+
+/// 文章详情主体。
+#[component]
+fn ArticlePage(id: i64) -> Element {
     let detail_resource = use_server_future(move || get_article_detail(id))?;
     let detail: Option<Option<ArticleDetailDto>> = suspend_resource(&detail_resource)?;
 
@@ -23,7 +37,7 @@ pub fn Article(id: i64) -> Element {
         Some(None) => rsx! {
             div {
                 p { class: "empty-state", "文章不存在或尚未发布。" }
-                Link { to: Route::Home { page: None }, "返回首页" }
+                Link { to: Route::Home { page: None }.href(), "返回首页" }
             }
         },
         Some(Some(article)) => rsx! { ArticleView { article } },
@@ -61,14 +75,14 @@ fn ArticleView(article: ArticleDetailDto) -> Element {
                 div { class: "article-terms",
                     if let Some(category) = &article.category {
                         Link {
-                            to: Route::Category { slug: category.slug.clone(), page: None },
+                            to: Route::Category { slug: category.slug.clone(), page: None }.href(),
                             class: "term-chip",
                             "{category.name}"
                         }
                     }
                     for tag in article.tags.iter() {
                         Link {
-                            to: Route::Tag { slug: tag.slug.clone(), page: None },
+                            to: Route::Tag { slug: tag.slug.clone(), page: None }.href(),
                             class: "term-chip",
                             "{tag.name}"
                         }

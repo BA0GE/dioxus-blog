@@ -52,6 +52,7 @@ Dioxus Blog 是一个面向个人博主的博客程序：博主通过 Web 管理
 - Dioxus CLI **0.7.10**（与 dioxus 库版本对齐）：
   `cargo install dioxus-cli --version 0.7.10`
   （macOS 上构建 CLI 可能需要 `OPENSSL_DIR=/opt/homebrew/opt/openssl`）。
+- 若 `dx` 被其他工具遮蔽（如 homebrew 的 deno），使用 `~/.cargo/bin/dx`。
 - `wasm32-unknown-unknown` target：`rustup target add wasm32-unknown-unknown`。
 
 ## 快速开始

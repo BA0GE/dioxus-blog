@@ -10,6 +10,20 @@ use crate::domain::comment::{AdminCommentDto, CommentAdminPageDto};
 /// 评论管理列表页。
 #[component]
 pub fn AdminComments(page: Option<u32>) -> Element {
+    // 路由参数变化时重挂载（use_server_future 只对信号响应）。
+    let key = format!("{page:?}");
+    rsx! {
+        // 单元素列表包裹：key 变化时重挂载
+        // （use_server_future 只对信号响应，且 key 仅在列表 diff 中生效）。
+        for _ in 0..1 {
+            AdminCommentsPage { key: "{key}", page }
+        }
+    }
+}
+
+/// 评论管理列表主体。
+#[component]
+fn AdminCommentsPage(page: Option<u32>) -> Element {
     let mut refresh = use_signal(|| 0u32);
     let mut confirm_delete: Signal<Option<i64>> = use_signal(|| None);
 

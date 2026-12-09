@@ -9,6 +9,20 @@ use crate::domain::user::UserAdminPageDto;
 /// 用户管理列表页。
 #[component]
 pub fn AdminUsers(page: Option<u32>) -> Element {
+    // 路由参数变化时重挂载（use_server_future 只对信号响应）。
+    let key = format!("{page:?}");
+    rsx! {
+        // 单元素列表包裹：key 变化时重挂载
+        // （use_server_future 只对信号响应，且 key 仅在列表 diff 中生效）。
+        for _ in 0..1 {
+            AdminUsersPage { key: "{key}", page }
+        }
+    }
+}
+
+/// 用户管理列表主体。
+#[component]
+fn AdminUsersPage(page: Option<u32>) -> Element {
     let list_resource = use_server_future(move || admin_list_users(page))?;
     let data: UserAdminPageDto = suspend_value(&list_resource)?;
 

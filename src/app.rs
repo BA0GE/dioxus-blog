@@ -105,4 +105,14 @@ pub fn decode_path_segment(segment: &str) -> String {
         .unwrap_or_else(|_| segment.to_string())
 }
 
+impl Route {
+    /// 清理后的链接地址。
+    ///
+    /// dioxus-router 的 Display 会为空的 query 参数留下尾部 `?` 或 `&`
+    /// （如 `/?`、`/category/x?`、`/search?q=a&`），这里去除以便链接更干净。
+    pub fn href(&self) -> String {
+        self.to_string().trim_end_matches(['?', '&']).to_string()
+    }
+}
+
 // rebuild trigger
